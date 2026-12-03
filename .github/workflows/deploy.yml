@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Verify entry imports with the real azure-functions library
+        run: python -c "import function_app; print('function_app imported OK')"
+
       - name: Run tests
         run: python -m unittest discover -s tests -t .
 
