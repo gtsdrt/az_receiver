@@ -29,7 +29,14 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -t .
 
+      - name: Deploy skipped (Azure not configured)
+        if: ${{ vars.AZURE_FUNCTIONAPP_NAME == '' }}
+        run: |
+          echo "::notice::未设置仓库变量 AZURE_FUNCTIONAPP_NAME，已跳过部署。"
+          echo "配置方法见 README「通过 GitHub 部署」。"
+
       - name: Deploy to Azure Functions
+        if: ${{ vars.AZURE_FUNCTIONAPP_NAME != '' }}
         uses: azure/functions-action@v1
         with:
           app-name: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
