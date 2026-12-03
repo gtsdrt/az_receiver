@@ -1,2 +1,4 @@
-# Azure Functions Python v2 编程模型
-azure-functions>=4.4.0,<5.0.0
+# Azure Functions Python 库（v2 编程模型：function_app.py + 装饰器）
+# 注意：这里的 1.x 是库版本，面向 Python 3.8–3.12；库的 2.x 只支持 Python 3.13+。
+# 与「Functions 运行时 4.x」无关——运行时版本由 --functions-version 4 决定。
+azure-functions>=1.19.0,<2.0.0
