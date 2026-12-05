@@ -286,6 +286,9 @@ az functionapp cors add -g <RG> -n <APP> --allowed-origins "https://$SWA_HOST"
 推送到 `main` 后 `.github/workflows/swa.yml` 会把 `web/` 部署上去。详细步骤见
 [USAGE.md](USAGE.md) 第 10 节。
 
+> Flex 冷启动时首次连接可能 503/等待十几秒；建议函数应用保持 1 个实例 + 1 个
+> always-ready 实例，避免实例轮换导致仪表盘里的统计清零。
+
 ## 统计口径
 
 与 NetTool 接收端、`Tests/peer_receiver.py` 完全一致：

@@ -41,7 +41,9 @@ const fmt = {
   },
   mbps(bytesPerSecond) {
     if (!Number.isFinite(bytesPerSecond)) return '–';
-    return `${(bytesPerSecond * 8 / 1e6).toFixed(1)} Mbps`;
+    const bits = bytesPerSecond * 8;
+    if (bits < 1e6) return `${(bits / 1e3).toFixed(1)} kbps`;
+    return `${(bits / 1e6).toFixed(1)} Mbps`;
   },
   pct(fraction) {
     if (!Number.isFinite(fraction)) return '–';
@@ -288,7 +290,7 @@ function renderSessions() {
 
     const cells = [
       ['session', item.session, item.session],
-      ['proto', (item.proto || '–').toUpperCase(), ''],
+      ['proto', item.proto ? item.proto.toUpperCase() : '–', ''],
       ['num', fmt.int(item.packets), ''],
       ['num', fmt.bytes(item.bytes), ''],
       ['num', fmt.int(item.pps), ''],
@@ -383,7 +385,7 @@ function renderDetail() {
 
   const badges = $('detail-badges');
   badges.replaceChildren();
-  addBadge(badges, (detail.proto || 'unknown').toUpperCase());
+  addBadge(badges, detail.proto ? detail.proto.toUpperCase() : '未知协议');
   addBadge(badges, detail.header ? '带测试头' : '无测试头');
   addBadge(badges, detail.approx ? '近似统计' : '精确统计', detail.approx ? 'warn' : 'good');
   if (detail.instance) addBadge(badges, `实例 ${detail.instance}`);
