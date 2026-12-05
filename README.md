@@ -63,7 +63,8 @@ azure-receiver/
 bash azure-receiver/deploy.sh
 ```
 
-脚本会创建资源组、存储账户、消费计划 Linux 函数应用（Python 3.11），打包并 zip 部署，
+脚本会创建资源组、存储账户、消费计划 Linux 函数应用（默认 Python 3.11，可用
+`PYTHON_VERSION=3.14` 覆盖），打包并 zip 部署，
 最后打印 **上传地址** 与 **函数密钥**。常用覆盖：
 
 ```bash
@@ -141,6 +142,10 @@ rm -f /tmp/profile.xml
 
 不想用命令行配置的话，在门户的**部署中心（Deployment Center）**选择 GitHub，授权后选中
 本仓库和 `main` 分支，Azure 会自动生成等价的工作流并完成首次部署。
+
+> 运行时版本：`requirements.txt` 会根据 Python 版本自动选择 `azure-functions` 1.x
+> 或 2.x（3.13+ 用 2.x）；工作流里的 `PYTHON_VERSION` 应与函数应用的运行时一致
+> （本例为 Python 3.14）。改运行时后记得同步这一行。
 
 > 安全提示：发布配置文件等同于函数应用的部署凭据，只放在 GitHub Secrets 里；
 > 更严格的环境可以改用 OIDC 联合凭据 + `azure/login`，避免长期密钥。
