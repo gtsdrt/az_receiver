@@ -603,8 +603,11 @@ function connect() {
 function init() {
   loadConnection();
 
-  const savedInterval = Number(localStorage.getItem(STORAGE.interval));
-  if ([0, 2000, 5000, 10000].includes(savedInterval)) state.interval = savedInterval;
+  const savedInterval = localStorage.getItem(STORAGE.interval);
+  if (savedInterval !== null) {
+    const value = Number(savedInterval);
+    if ([0, 2000, 5000, 10000].includes(value)) state.interval = value;
+  }
   $('select-interval').value = String(state.interval);
 
   $('btn-connect').addEventListener('click', connect);
