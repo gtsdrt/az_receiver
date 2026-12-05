@@ -52,6 +52,7 @@ azure-receiver/
   local.settings.json.example          本地开发配置示例（复制为 local.settings.json）
   .github/workflows/ci.yml              push / PR 时运行测试
   scripts/publish.sh                    发布到 Flex/经典计划（ARM token + /api/publish）
+  scripts/relay.sh                      任意端口/协议的测试入口（自动处理 sudo 提示）
   web/                                  静态仪表盘（Azure Static Web Apps，免费层）
   .github/workflows/swa.yml             仪表盘部署工作流
   USAGE.md                              使用说明（部署 / 中继 / 发送 / 查询 / 排错）
@@ -269,8 +270,8 @@ func azure functionapp publish <APP>
 
 ## 图形界面（可选）
 
-`web/` 是纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：会话列表、完整详情、
-丢包/延迟/抖动、速率走势、重置/删除、下载 JSON。函数密钥只保存在浏览器本地。
+`web/` 是纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：会话列表、协议/端口、
+完整详情、丢包/延迟/抖动、速率走势、重置/删除、下载 JSON。函数密钥只保存在浏览器本地。
 
 ```bash
 # 一次性创建并配置部署令牌
@@ -283,7 +284,8 @@ SWA_HOST=$(az staticwebapp show -n <SWA_NAME> -g <RG> --query defaultHostname -o
 az functionapp cors add -g <RG> -n <APP> --allowed-origins "https://$SWA_HOST"
 ```
 
-推送到 `main` 后 `.github/workflows/swa.yml` 会把 `web/` 部署上去。详细步骤见
+仪表盘会显示每个会话的**协议与接收端口**，适合“任意端口/协议”的测试。推送到
+`main` 后 `.github/workflows/swa.yml` 会把 `web/` 部署上去。详细步骤见
 [USAGE.md](USAGE.md) 第 10 节。
 
 > Flex 冷启动时首次连接可能 503/等待十几秒；建议函数应用保持 1 个实例 + 1 个

@@ -291,6 +291,7 @@ function renderSessions() {
     const cells = [
       ['session', item.session, item.session],
       ['proto', item.proto ? item.proto.toUpperCase() : '–', ''],
+      ['num', item.port ? String(item.port) : '–', ''],
       ['num', fmt.int(item.packets), ''],
       ['num', fmt.bytes(item.bytes), ''],
       ['num', fmt.int(item.pps), ''],
@@ -418,6 +419,7 @@ function renderDetail() {
   const rows = [
     ['序号范围', detail.seq_min === null || detail.seq_max === null
       ? '–' : `${fmt.int(detail.seq_min)} – ${fmt.int(detail.seq_max)}`],
+    ['接收端口', (detail.ports && detail.ports.length) ? detail.ports.join(', ') : '–'],
     ['最近批次号', detail.last_batch === null ? '–' : fmt.int(detail.last_batch)],
     ['来源', (detail.peers && detail.peers.length) ? detail.peers.join('  ') : '–'],
     ['创建时间', detail.created_at ? new Date(detail.created_at * 1000).toLocaleString('zh-CN') : '–'],

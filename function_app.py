@@ -90,6 +90,7 @@ def ingest(req: func.HttpRequest) -> func.HttpResponse:
         body=body or b"",
         header_hint=req.headers.get("x-nettool-header"),
         packets_hint=req.headers.get("x-nettool-packets"),
+        port=_header(req, "x-nettool-port") or req.params.get("port", ""),
     )
     return _json(status, payload)
 

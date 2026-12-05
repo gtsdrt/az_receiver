@@ -147,6 +147,33 @@ python3 relay/nettool_azure_relay.py --proto udp --port 9000 --session raw-1 --n
 
 两端设置必须一致：发送端默认**带测试头**，中继默认也按带测试头解析。
 
+### 5.1.1 测试任意端口 / 协议（推荐用 `scripts/relay.sh`）
+
+中继监听哪个端口，NetTool 就发往哪个端口；Azure 侧始终走 HTTPS/443，与测试端口无关。
+
+```bash
+export NETTOOL_FUNCTION_ENDPOINT="https://<HOST>/api/ingest"
+export NETTOOL_FUNCTION_KEY="<KEY>"
+
+# 任意非特权端口
+bash scripts/relay.sh --proto tcp --port 8080 --session tcp-8080
+bash scripts/relay.sh --proto udp --port 5353 --session udp-5353
+
+# 特权端口（<1024）需要 root，加 --sudo 会提示输入密码
+bash scripts/relay.sh --proto tcp --port 53 --session dns-tcp-53 --sudo
+```
+
+然后让 NetTool 发往 `127.0.0.1:<port>`（中继在另一台机器时用那台机器的 IP）。
+
+- 同时测多个端口/协议：开多个 `relay.sh`，每个用不同 `--session`；
+- 中继会把**监听端口**上报给函数应用，仪表盘和 `/api/stats` 里都能看到；
+- 端口 <1024 绑定失败时，先检查是否被占用：`sudo lsof -nP -iTCP:<port> -sTCP:LISTEN`；
+- macOS 上 **UDP 5353 被 mDNSResponder 占用**，不要选它，换 5354 或 9999 等；
+- TCP 和 UDP 需要分别启动中继（同一个端口号可以同时有 TCP 和 UDP 两个会话）。
+
+> **重要**：Azure Function App 本身只接受 HTTP/HTTPS（443），不能直接作为 TCP/UDP 端口的
+> 接收端。真正监听你指定端口的是本机中继，它再把数据通过 HTTPS 送到 Function App。
+
 ### 5.2 中继参数
 
 | 参数 | 默认 | 说明 |
@@ -156,7 +183,7 @@ python3 relay/nettool_azure_relay.py --proto udp --port 9000 --session raw-1 --n
 | `--session` | `relay-<时间>-<随机>` | 会话名；**每次测试用新名字**，否则序号从 1 重来会算成丢包 |
 | `--proto` | `udp` | `udp` / `tcp` |
 | `--bind` | `0.0.0.0` | 只支持 IPv4；`::` 会报错 |
-| `--port` | `9000` | 监听端口 |
+| `--port` | `9000` | 监听端口；会随批次上报到服务端/仪表盘 |
 | `--duration` | `0` | 监听时长（秒），0 = 一直运行 |
 | `--no-header` | 关 | 发送端未附加测试头时开启 |
 | `--batch-packets` | `1000` | 每批最多包数 |
@@ -327,7 +354,7 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 
 仓库里的 `web/` 是一个纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：
 
-- 会话列表 + 详情：包数、字节、丢包、乱序、重复、延迟、抖动、速率走势；
+- 会话列表 + 详情：协议/端口、包数、字节、丢包、乱序、重复、延迟、抖动、速率走势；
 - 重置 / 删除会话、下载 JSON；
 - 函数密钥只保存在本机浏览器（localStorage 或 sessionStorage），不写进页面或仓库。
 
@@ -380,6 +407,7 @@ npx @azure/static-web-apps-cli start web --port 4280
 | 每次请求 `instance` 不同、stats 查不到刚发的数据 | Flex 多实例；最大实例数设为 1 |
 | 服务端统计一直是 0 | 发送端没指向中继；或 session 名用了旧的 |
 | 丢包率高但中继无上传失败 | 先看中继「本地」包数：本地也丢 → 中继收包能力/系统缓冲；本地不丢而服务端丢 → 上传/解析问题 |
+| `Address already in use` | 端口被占用：macOS 的 UDP 5353 是 mDNS，换端口；<1024 需要 `--sudo` |
 | 延迟数值很大（数秒） | 攒批 + 平台首字节延迟；调小 `--flush-ms`，或改用本机接收端测延迟 |
 | 统计突然清零 | 实例被回收/重新部署；属预期，需要持久化请接 Blob/Table |
 | 每请求约 5 秒首字节 | 已观察到的 Flex 平台行为（函数执行仅 ms）；不影响功能，但限制吞吐；可开 Azure 支持工单或换计划/区域 |

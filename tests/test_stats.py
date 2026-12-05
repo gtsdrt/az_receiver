@@ -163,11 +163,14 @@ class ApiTests(unittest.TestCase):
             batch_id="1",
             content_type="application/octet-stream",
             body=body,
+            port="8080",
         )
         self.assertEqual(status, 200)
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["totals"]["packets"], 2)
         self.assertEqual(payload["totals"]["peers"], ["127.0.0.1:5000"])
+        self.assertEqual(payload["totals"]["port"], 8080)
+        self.assertEqual(payload["totals"]["ports"], [8080])
 
     def test_ingest_json_batch(self) -> None:
         body = b'{"header": true, "records": [[1, 0, 20], [2, 0, 20], [4, 0, 20]]}'

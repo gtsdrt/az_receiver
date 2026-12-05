@@ -80,6 +80,7 @@ def handle_ingest(
     body: bytes,
     header_hint: Optional[str] = None,
     packets_hint: Any = None,
+    port: Any = None,
 ) -> Response:
     """POST /api/ingest"""
 
@@ -102,6 +103,9 @@ def handle_ingest(
 
     try:
         batch_id_value = _parse_int(batch_id, "batch_id")
+        port_value = _parse_int(port, "port")
+        if port_value is not None and not (1 <= port_value <= 65535):
+            raise ProtocolError(f"端口 {port_value} 超出 1–65535")
         parsed = parse_ingest_body(
             body,
             content_type=content_type,
@@ -115,6 +119,7 @@ def handle_ingest(
             proto=proto,
             peer=peer,
             batch_id=batch_id_value,
+            port=port_value,
         )
     except ProtocolError as error:
         return _error(400, "invalid_batch", str(error))

@@ -191,6 +191,7 @@ class RelayEndToEndTests(unittest.TestCase):
             self.assertEqual(headers.get("x-nettool-header"), "1")
             self.assertEqual(headers.get("x-nettool-client"), "nettool-relay/1.0")
             self.assertEqual(headers.get("content-type"), "application/octet-stream")
+            self.assertEqual(headers.get("x-nettool-port"), str(udp_port))
 
     def test_tcp_relay_frames_records_across_chunks(self) -> None:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _FakeFunction)
@@ -258,6 +259,7 @@ class RelayEndToEndTests(unittest.TestCase):
         self.assertEqual(parsed.bytes, 204)
         for request in server.requests:
             self.assertEqual(request["headers"].get("x-nettool-proto"), "tcp")
+            self.assertEqual(request["headers"].get("x-nettool-port"), str(tcp_port))
 
     def test_fatal_401_stops_with_exit_code_2(self) -> None:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _RejectAll)

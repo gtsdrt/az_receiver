@@ -135,6 +135,7 @@ class _SessionState:
     previous_transit: Optional[float] = None
 
     peers: Deque[str] = field(default_factory=deque)
+    ports: Deque[int] = field(default_factory=deque)
     seen_batches: set = field(default_factory=set)
     batch_order: Deque[int] = field(default_factory=deque)
     rates: _RateMeter = field(default_factory=_RateMeter)
@@ -145,6 +146,13 @@ class _SessionState:
         self.peers.append(peer)
         while len(self.peers) > _MAX_PEERS:
             self.peers.popleft()
+
+    def remember_port(self, port: Optional[int]) -> None:
+        if port is None or port in self.ports:
+            return
+        self.ports.append(port)
+        while len(self.ports) > 8:
+            self.ports.popleft()
 
     def remember_batch(self, batch_id: Optional[int], history: int) -> None:
         if batch_id is None:
@@ -228,6 +236,8 @@ class _SessionState:
             "session": self.session,
             "proto": self.proto,
             "header": self.header,
+            "port": self.ports[-1] if self.ports else None,
+            "ports": list(self.ports),
             "peers": list(self.peers),
             "created_at": round(self.created_at, 3),
             "last_seen": round(self.last_seen, 3),
@@ -276,6 +286,7 @@ class SessionStore:
         proto: Optional[str] = None,
         peer: Optional[str] = None,
         batch_id: Optional[int] = None,
+        port: Optional[int] = None,
         now: Optional[float] = None,
     ) -> Dict[str, Any]:
         """写入一个批次，返回批次结果与当前 session 汇总。
@@ -298,6 +309,7 @@ class SessionStore:
             if proto:
                 state.proto = proto
             state.remember_peer(peer)
+            state.remember_port(port)
 
             duplicate = batch_id is not None and batch_id in state.seen_batches
             if duplicate:
@@ -365,6 +377,7 @@ class SessionStore:
                             "session": snapshot["session"],
                             "proto": snapshot["proto"],
                             "header": snapshot["header"],
+                            "port": snapshot["port"],
                             "peers": snapshot["peers"],
                             "packets": snapshot["packets"],
                             "bytes": snapshot["bytes"],

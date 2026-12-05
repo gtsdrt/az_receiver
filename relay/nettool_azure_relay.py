@@ -160,6 +160,7 @@ class Uploader:
         peer: str,
         header: bool,
         packets: int,
+        port: int,
     ) -> Optional[Dict[str, Any]]:
         if self.dry_run:
             return None
@@ -173,6 +174,7 @@ class Uploader:
             "x-nettool-header": "1" if header else "0",
             "x-nettool-packets": str(packets),
             "x-nettool-client": CLIENT_NAME,
+            "x-nettool-port": str(port),
         }
         if self.key:
             headers["x-functions-key"] = self.key
@@ -371,6 +373,7 @@ class Relay:
                 peer=peer,
                 header=header,
                 packets=batch.packets,
+                port=self.config.port,
             )
         except FatalUploadError as error:
             # 重试无意义的错误：丢弃本批并停下，避免无谓地继续监听
