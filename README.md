@@ -6,6 +6,8 @@
 > 本目录既可以放在工具仓库的 `azure-receiver/` 下，也可以作为**独立仓库**（例如
 > <https://github.com/gtsdrt/az_receiver>）的根目录。下文命令按工具仓库根目录书写；
 > 若在独立仓库根目录执行，去掉路径里的 `azure-receiver/` 前缀即可。
+>
+> **要直接上手使用，请看 [USAGE.md](USAGE.md)**（部署、取密钥、中继、发送、查询、排错）。
 
 ```
 ┌──────────────┐   UDP/TCP    ┌────────────────────┐   HTTPS POST    ┌──────────────────────┐
@@ -36,6 +38,10 @@ NetTool 内置接收端（`Tests/peer_receiver.py` 同理）。UDP 测试若中�
 内核接收缓冲溢出会表现为"丢包"，这不代表链路真的在丢包——先看中继终端的
 「本地 vs 服务端」包数是否一致。
 
+**已验证环境**：Flex Consumption + Python 3.14 上完成了部署、单实例统计与真实
+NetTool 端到端（300 包 / 420000 字节 / 丢包 0）。该环境存在每请求约 5 秒的首字节
+延迟（函数本身仅执行数毫秒），会限制中继吞吐，见「故障排查」。
+
 ## 目录结构
 
 ```
@@ -46,6 +52,7 @@ azure-receiver/
   local.settings.json.example          本地开发配置示例（复制为 local.settings.json）
   .github/workflows/ci.yml              push / PR 时运行测试
   scripts/publish.sh                    发布到 Flex/经典计划（ARM token + /api/publish）
+  USAGE.md                              使用说明（部署 / 中继 / 发送 / 查询 / 排错）
   nettool_ingest/
     protocol.py                        NTK1 批次解析（二进制 / JSON）
     stats.py                           session 聚合与资源上限
@@ -58,42 +65,47 @@ azure-receiver/
 
 ## 快速开始
 
-### 1. 部署函数应用
+> 完整操作步骤（含参数速查与排错）见 [USAGE.md](USAGE.md)。下面是最短路径。
+
+### 1. 部署
+
+已有函数应用（Flex Consumption / 经典计划）：
 
 ```bash
-bash azure-receiver/deploy.sh
+bash azure-receiver/scripts/publish.sh --app <APP> --rg <RG>
 ```
 
-脚本会创建资源组、存储账户、消费计划 Linux 函数应用（默认 Python 3.11，可用
-`PYTHON_VERSION=3.14` 覆盖），打包并 zip 部署，
-最后打印 **上传地址** 与 **函数密钥**。常用覆盖：
+从零创建（经典消费计划，默认 Python 3.11，可用 `PYTHON_VERSION=3.14` 覆盖）：
 
 ```bash
 APP=my-nettool-recv RG=my-rg LOCATION=eastasia bash azure-receiver/deploy.sh
 ```
 
-> 部署需要 `az login`。**已有函数应用**（包括 Flex Consumption）时，直接发布代码：
-> `bash scripts/publish.sh --app <APP> --rg <RG>`，详见下文「部署」。
-
-### 2. 启动中继并发送测试流量
+Flex 应用的域名通常不是 `<APP>.azurewebsites.net`，用命令取准确值：
 
 ```bash
-# 终端 A：中继监听 UDP 9000，转发到 Azure
+HOST=$(az functionapp show -g <RG> -n <APP> --query defaultHostName -o tsv)
+echo "https://$HOST"
+```
+
+取函数密钥：
+
+```bash
+KEY=$(az functionapp keys list -g <RG> -n <APP> --query functionKeys.default -o tsv)
+```
+
+旧版 CLI 报 API 版本错误时，用 `az rest` 调用 `host/default/listkeys`（见
+[USAGE.md](USAGE.md) 第 4 节）。
+
+### 2. 启动中继并发送
+
+```bash
+# 终端 A：中继监听 UDP 9000
+export NETTOOL_FUNCTION_ENDPOINT="https://<HOST>/api/ingest"
+export NETTOOL_FUNCTION_KEY="$KEY"
 python3 azure-receiver/relay/nettool_azure_relay.py \
-  --endpoint https://<APP>.azurewebsites.net/api/ingest \
-  --key <FUNCTION_KEY> \
   --proto udp --port 9000 --session demo-1
-```
 
-推荐把密钥放进环境变量，避免留在命令历史里：
-
-```bash
-export NETTOOL_FUNCTION_ENDPOINT="https://<APP>.azurewebsites.net/api/ingest"
-export NETTOOL_FUNCTION_KEY="<FUNCTION_KEY>"
-python3 azure-receiver/relay/nettool_azure_relay.py --proto udp --port 9000 --session demo-1
-```
-
-```bash
 # 终端 B：NetTool 发送（GUI 发送页填 127.0.0.1:9000 也一样）
 build/nettool --send --host 127.0.0.1 --port 9000 \
   --size 1400 --count 10000 --rate 2000
@@ -112,9 +124,9 @@ build/nettool --send --host 127.0.0.1 --port 9000 \
 ### 3. 查询结果
 
 ```bash
-curl -s "https://<APP>.azurewebsites.net/api/stats?session=demo-1&code=<FUNCTION_KEY>"
-curl -s "https://<APP>.azurewebsites.net/api/stats?code=<FUNCTION_KEY>"   # 所有会话
-curl -s "https://<APP>.azurewebsites.net/api/health"                      # 匿名探活
+curl -s "https://<HOST>/api/stats?session=demo-1&code=$KEY"
+curl -s "https://<HOST>/api/stats?code=$KEY"   # 所有会话
+curl -s "https://<HOST>/api/health"            # 匿名探活
 ```
 
 ## 部署（Flex Consumption / 经典计划）
@@ -122,11 +134,13 @@ curl -s "https://<APP>.azurewebsites.net/api/health"                      # 匿�
 ### 已有函数应用：发布脚本（推荐）
 
 ```bash
-bash scripts/publish.sh --app <APP> --rg <RG>
+bash azure-receiver/scripts/publish.sh --app <APP> --rg <RG>
 ```
 
 脚本会先确保包内文件可读（`chmod a+rX`），再用 `az` 的 ARM token 调用 SCM 的
 `/api/publish`（与 `func azure functionapp publish` 等价），等待远程构建完成并做健康检查。
+多订阅时加 `--subscription <SUB>`。打包清单固定为 `function_app.py`、`host.json`、
+`requirements.txt`、`nettool_ingest/`，新增顶层代码目录时需同步修改脚本。
 
 > **Flex Consumption 注意**：SCM 基本认证默认关闭，publish profile / Kudu zipdeploy
 > 会返回 `401`；门户「部署中心」生成的 publish-profile 工作流在 Flex 上同样失败。
@@ -262,7 +276,7 @@ func azure functionapp publish <APP>
 | 重复 | 已见过的序号再次出现 |
 | 延迟 | 服务端接收时刻 − 报文里的发送时间戳（两端需 NTP 同步） |
 | 抖动 | RFC 3550 到达间隔变化：`jitter += (|Δ| - jitter) / 16` |
-| pps / bytes_per_second | 最近 `NETTOOL_RATE_WINDOW`（默认 2 秒）滑动窗口速率 |
+| pps / bytes_per_second | 最近 2 秒滑动窗口速率 |
 | avg_* | 会话开始至今的平均速率 |
 
 **延迟精度受攒批间隔限制**：服务端在整批 HTTP 到达后才解析，因此测到的延迟 =
@@ -296,9 +310,10 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 * 消费计划可能横向扩容。中继是**串行上传**（同时最多 1 个请求），通常不会触发扩容；
   但为严格保证 ingest 与 stats 落在同一份内存，建议把实例数固定为 1：
   * Flex Consumption：把「最大实例数」设为 1（门户「缩放」，或 ARM
-    `functionAppConfig.scaleAndConcurrency.maximumInstanceCount=1`）；
-    并建议配置 1 个 **always-ready** 实例，避免每次请求冷启动。Flex 默认允许
-    100 个实例且会缩到 0，实测同一应用的相邻请求可能落到不同实例，内存统计会丢；
+    `functionAppConfig.scaleAndConcurrency.maximumInstanceCount=1`）。
+    Flex 默认允许 100 个实例且会缩到 0，实测同一应用的相邻请求可能落到不同实例，
+    内存统计会丢；如需降低冷启动可再配置 1 个 **always-ready** 实例（有常驻费用），
+    但它不一定能消除平台侧首字节延迟；
   * Premium：`az functionapp plan update ... --maximum-instance-count 1`；
   * 或忽略该问题，用响应里的 `instance` 手工分辨。
 * `az functionapp deploy`（预览命令）在部分旧版 CLI 上对 Flex 返回 415，请用
@@ -334,7 +349,7 @@ python3 -m unittest discover -s tests -t . -v
 
 | 现象 | 原因与处理 |
 | --- | --- |
-| `401 Unauthorized` | 密钥缺失或错误；用 `az functionapp keys list` 取 `functionKeys.default`，通过 `x-functions-key` 传入 |
+| `401 Unauthorized` | 密钥缺失或错误；用 `az functionapp keys list` 取 `functionKeys.default`（旧版 CLI 可改用 `az rest` 调 `host/default/listkeys`），通过 `x-functions-key` 传入 |
 | `404` + HTML | 路由不对；地址应为 `https://<APP>.azurewebsites.net/api/ingest`（中继会自动补 `/api/ingest`） |
 | `400 invalid_batch` | 发送端没开测试头：中继加 `--no-header`；或数据被代理改写 |
 | `413 body_too_large` | 调小 `--batch-bytes` / `--batch-packets`，或调大 `NETTOOL_MAX_BODY_BYTES`（函数侧上限 100 MB） |
@@ -344,7 +359,7 @@ python3 -m unittest discover -s tests -t . -v
 | 统计突然清零 | 函数实例被回收/重启（消费计划空闲会缩容），属预期；需要保留请接持久化 |
 | 部署后宿主不启动，日志 `host.json ... denied` | zip 内文件权限为 `0600`，Flex 只读挂载下宿主读不到；`chmod a+rX` 后重新打包（`scripts/publish.sh` 已处理） |
 | 每次请求 `instance` 都不同、统计对不上 | Flex 多实例；把最大实例数设为 1 |
-| 请求隔次超时 / 首字节约 5 秒 | Flex scale-to-zero 冷启动；配置 1 个 always-ready 实例 |
+| 请求隔次超时 / 首字节约 5 秒 | 首次是冷启动；之后若仍稳定 5 秒，属于已观察到的 Flex 平台行为（函数执行仅 ms）。可配置 always-ready、换区域/计划，或开 Azure 支持工单 |
 | `az functionapp deploy` 返回 415 | 旧版 az CLI 的 Flex 支持不完整；改用 `scripts/publish.sh` 或 Core Tools |
 | Kudu `/api/settings` 返回 401 | Flex 禁用 SCM 基本认证；不要用 publish profile，改用 ARM token 的 `/api/publish` |
 

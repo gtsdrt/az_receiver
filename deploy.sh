@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 一键创建并部署 NetTool Azure Function 接收端（消费计划 + Linux + Python）。
+# 一键创建并部署 NetTool Azure Function 接收端（经典消费计划 + Linux + Python）。
+# 已有函数应用（尤其是 Flex Consumption）请改用 scripts/publish.sh 发布代码。
 #
 # 用法：
 #   bash azure-receiver/deploy.sh
