@@ -44,7 +44,8 @@ azure-receiver/
   host.json                            函数宿主配置
   requirements.txt                     azure-functions
   local.settings.json.example          本地开发配置示例（复制为 local.settings.json）
-  .github/workflows/deploy.yml         push 到 main 自动测试 + 部署到 Azure
+  .github/workflows/ci.yml              push / PR 时运行测试
+  scripts/publish.sh                    发布到 Flex/经典计划（ARM token + /api/publish）
   nettool_ingest/
     protocol.py                        NTK1 批次解析（二进制 / JSON）
     stats.py                           session 聚合与资源上限
@@ -71,8 +72,8 @@ bash azure-receiver/deploy.sh
 APP=my-nettool-recv RG=my-rg LOCATION=eastasia bash azure-receiver/deploy.sh
 ```
 
-> 部署需要 `az login`。已装 Azure Functions Core Tools 的话，也可以
-> `cd azure-receiver && func azure functionapp publish <APP>`。
+> 部署需要 `az login`。**已有函数应用**（包括 Flex Consumption）时，直接发布代码：
+> `bash scripts/publish.sh --app <APP> --rg <RG>`，详见下文「部署」。
 
 ### 2. 启动中继并发送测试流量
 
@@ -116,39 +117,46 @@ curl -s "https://<APP>.azurewebsites.net/api/stats?code=<FUNCTION_KEY>"   # 所�
 curl -s "https://<APP>.azurewebsites.net/api/health"                      # 匿名探活
 ```
 
-## 通过 GitHub 部署
+## 部署（Flex Consumption / 经典计划）
 
-仓库里已经包含 GitHub Actions 工作流 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)：
-每次 push 到 `main`（或手动 `workflow_dispatch`）会依次安装依赖、跑 46 个测试、
-按 `.funcignore` 打包并部署到函数应用。
-
-一次性配置（在函数应用已创建之后）：
+### 已有函数应用：发布脚本（推荐）
 
 ```bash
-# 1) 仓库变量：函数应用名（注意是变量，不是密钥）
-gh variable set AZURE_FUNCTIONAPP_NAME \
-  --repo gtsdrt/az_receiver --body <APP>
-
-# 2) 仓库密钥：发布配置文件（从 Azure 下载，别提交到仓库）
-az functionapp deployment list-publishing-profiles \
-  -g <RG> -n <APP> --xml > /tmp/profile.xml
-gh secret set AZURE_FUNCTIONAPP_PUBLISH_PROFILE \
-  --repo gtsdrt/az_receiver < /tmp/profile.xml
-rm -f /tmp/profile.xml
+bash scripts/publish.sh --app <APP> --rg <RG>
 ```
 
-之后 push 即自动部署，也可以在仓库 **Actions → Deploy to Azure Functions → Run workflow**
-手动触发。部署完成后用 `curl https://<APP>.azurewebsites.net/api/health` 验证。
+脚本会先确保包内文件可读（`chmod a+rX`），再用 `az` 的 ARM token 调用 SCM 的
+`/api/publish`（与 `func azure functionapp publish` 等价），等待远程构建完成并做健康检查。
 
-不想用命令行配置的话，在门户的**部署中心（Deployment Center）**选择 GitHub，授权后选中
-本仓库和 `main` 分支，Azure 会自动生成等价的工作流并完成首次部署。
+> **Flex Consumption 注意**：SCM 基本认证默认关闭，publish profile / Kudu zipdeploy
+> 会返回 `401`；门户「部署中心」生成的 publish-profile 工作流在 Flex 上同样失败。
+> 请使用本脚本、Core Tools，或基于 OIDC 的 GitHub Actions。
 
-> 运行时版本：`requirements.txt` 会根据 Python 版本自动选择 `azure-functions` 1.x
-> 或 2.x（3.13+ 用 2.x）；工作流里的 `PYTHON_VERSION` 应与函数应用的运行时一致
-> （本例为 Python 3.14）。改运行时后记得同步这一行。
+### Core Tools 方式
 
-> 安全提示：发布配置文件等同于函数应用的部署凭据，只放在 GitHub Secrets 里；
-> 更严格的环境可以改用 OIDC 联合凭据 + `azure/login`，避免长期密钥。
+```bash
+brew tap azure/functions && brew install azure-functions-core-tools@4
+func azure functionapp publish <APP>
+```
+
+### GitHub Actions（OIDC）
+
+仓库的 `.github/workflows/ci.yml` 只做测试。Flex 的自动部署必须用 **OIDC 联合凭据**
+（不要用 publish profile）：
+
+1. 创建 Entra 应用/服务主体，并为该仓库添加 federated credential
+   （subject `repo:<owner>/<repo>:ref:refs/heads/main`，issuer GitHub）；
+2. 授予函数应用所在资源组的 `Website Contributor`；
+3. 配置仓库变量：`AZURE_CLIENT_ID`、`AZURE_TENANT_ID`、`AZURE_SUBSCRIPTION_ID`、
+   `AZURE_RESOURCE_GROUP`、`AZURE_FUNCTIONAPP_NAME`；
+4. 工作流设置 `permissions: id-token: write`，先 `azure/login@v2`，再执行
+   `bash scripts/publish.sh --app "$AZURE_FUNCTIONAPP_NAME" --rg "$AZURE_RESOURCE_GROUP"`。
+
+> 当前仓库未配置 OIDC，因此 CI 不会自动部署；门户生成的 `main_azreceiver.yml`
+> （publish-profile 方式）已移除，避免每次 push 都失败。
+
+> 运行时版本：`requirements.txt` 会按 Python 版本自动选择 `azure-functions` 1.x/2.x
+>（3.13+ 用 2.x）；CI 的 `PYTHON_VERSION` 应与函数应用运行时一致（本例 3.14）。
 
 ## HTTP 接口
 
@@ -287,9 +295,14 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 * 函数实例被回收/重启后统计清零；进程不会自动持久化任何测试数据。
 * 消费计划可能横向扩容。中继是**串行上传**（同时最多 1 个请求），通常不会触发扩容；
   但为严格保证 ingest 与 stats 落在同一份内存，建议把实例数固定为 1：
-  * Flex Consumption：部署时设置 `maximumInstanceCount = 1`；
+  * Flex Consumption：把「最大实例数」设为 1（门户「缩放」，或 ARM
+    `functionAppConfig.scaleAndConcurrency.maximumInstanceCount=1`）；
+    并建议配置 1 个 **always-ready** 实例，避免每次请求冷启动。Flex 默认允许
+    100 个实例且会缩到 0，实测同一应用的相邻请求可能落到不同实例，内存统计会丢；
   * Premium：`az functionapp plan update ... --maximum-instance-count 1`；
   * 或忽略该问题，用响应里的 `instance` 手工分辨。
+* `az functionapp deploy`（预览命令）在部分旧版 CLI 上对 Flex 返回 415，请用
+  `scripts/publish.sh` 或 Core Tools。
 * 生产上需要跨实例/跨重启的汇总，请把 `nettool_ingest/stats.py` 的聚合结果写入
   Blob/Table，或直接接管 `SessionStore`。
 
@@ -329,6 +342,11 @@ python3 -m unittest discover -s tests -t . -v
 | 丢包率高但中继无失败 | 可能是 UDP 本身丢包，或 `--flush-ms` 期间中继侧 socket 缓冲不足；提高 `SO_RCVBUF`、降低发送速率，或改用 TCP |
 | 延迟数值很大 | 攒批等待 + 冷启动；调小 `--flush-ms`，或预热函数（先发几包） |
 | 统计突然清零 | 函数实例被回收/重启（消费计划空闲会缩容），属预期；需要保留请接持久化 |
+| 部署后宿主不启动，日志 `host.json ... denied` | zip 内文件权限为 `0600`，Flex 只读挂载下宿主读不到；`chmod a+rX` 后重新打包（`scripts/publish.sh` 已处理） |
+| 每次请求 `instance` 都不同、统计对不上 | Flex 多实例；把最大实例数设为 1 |
+| 请求隔次超时 / 首字节约 5 秒 | Flex scale-to-zero 冷启动；配置 1 个 always-ready 实例 |
+| `az functionapp deploy` 返回 415 | 旧版 az CLI 的 Flex 支持不完整；改用 `scripts/publish.sh` 或 Core Tools |
+| Kudu `/api/settings` 返回 401 | Flex 禁用 SCM 基本认证；不要用 publish profile，改用 ARM token 的 `/api/publish` |
 
 ## 与 App 的默认值对照
 
