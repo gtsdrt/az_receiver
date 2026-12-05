@@ -346,27 +346,34 @@ class SessionStore:
                 return None
             return state.snapshot(now)
 
-    def list_sessions(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
+    def list_sessions(
+        self, now: Optional[float] = None, full: bool = False
+    ) -> List[Dict[str, Any]]:
+        """会话列表。``full=True`` 时返回每个会话的完整快照（含延迟/抖动）。"""
+
         now = time.time() if now is None else now
         with self._lock:
             self._purge_locked(now)
             infos = []
             for state in self._sessions.values():
-                full = state.snapshot(now)
-                infos.append(
-                    {
-                        "session": full["session"],
-                        "proto": full["proto"],
-                        "header": full["header"],
-                        "peers": full["peers"],
-                        "packets": full["packets"],
-                        "bytes": full["bytes"],
-                        "pps": full["pps"],
-                        "loss_rate": full["loss_rate"],
-                        "batches": full["batches"],
-                        "last_seen": full["last_seen"],
-                    }
-                )
+                snapshot = state.snapshot(now)
+                if full:
+                    infos.append(snapshot)
+                else:
+                    infos.append(
+                        {
+                            "session": snapshot["session"],
+                            "proto": snapshot["proto"],
+                            "header": snapshot["header"],
+                            "peers": snapshot["peers"],
+                            "packets": snapshot["packets"],
+                            "bytes": snapshot["bytes"],
+                            "pps": snapshot["pps"],
+                            "loss_rate": snapshot["loss_rate"],
+                            "batches": snapshot["batches"],
+                            "last_seen": snapshot["last_seen"],
+                        }
+                    )
             infos.sort(key=lambda item: item["last_seen"], reverse=True)
             return infos
 

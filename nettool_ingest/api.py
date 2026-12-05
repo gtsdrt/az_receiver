@@ -131,8 +131,9 @@ def handle_stats(
     store: SessionStore,
     *,
     session: Optional[str] = None,
+    full: bool = False,
 ) -> Response:
-    """GET /api/stats[?session=...]"""
+    """GET /api/stats[?session=...][&full=1]"""
 
     if session:
         try:
@@ -143,7 +144,7 @@ def handle_stats(
             return _error(404, "session_not_found", f"没有找到 session {session}")
         return 200, {"ok": True, "session": snapshot}
 
-    sessions = store.list_sessions()
+    sessions = store.list_sessions(full=full)
     return 200, {"ok": True, "count": len(sessions), "sessions": sessions}
 
 

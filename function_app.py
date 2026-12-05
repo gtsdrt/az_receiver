@@ -104,7 +104,11 @@ def health(req: func.HttpRequest) -> func.HttpResponse:
 
 @app.route(route="stats", methods=["GET"], auth_level=func.AuthLevel.FUNCTION)
 def stats(req: func.HttpRequest) -> func.HttpResponse:
-    status, payload = handle_stats(STORE, session=req.params.get("session"))
+    status, payload = handle_stats(
+        STORE,
+        session=req.params.get("session"),
+        full=_flag(req.params.get("full")),
+    )
     return _json(status, payload)
 
 

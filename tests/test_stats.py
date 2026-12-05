@@ -260,6 +260,31 @@ class ApiTests(unittest.TestCase):
         status, payload = handle_stats(self.store, session="nope")
         self.assertEqual(status, 404)
 
+    def test_stats_full_returns_complete_snapshots(self) -> None:
+        from tests.test_protocol import make_record
+
+        handle_ingest(
+            self.store,
+            session="full",
+            proto="udp",
+            peer="p",
+            batch_id="1",
+            content_type="application/octet-stream",
+            body=make_record(1, 0, 20) + make_record(2, 0, 20),
+        )
+
+        status, brief = handle_stats(self.store)
+        self.assertEqual(status, 200)
+        self.assertNotIn("latency_ms", brief["sessions"][0])
+
+        status, full = handle_stats(self.store, full=True)
+        self.assertEqual(status, 200)
+        snapshot = full["sessions"][0]
+        self.assertIn("latency_ms", snapshot)
+        self.assertIn("out_of_order", snapshot)
+        self.assertIn("avg_pps", snapshot)
+        self.assertEqual(snapshot["packets"], 2)
+
     def test_reset_and_delete_handlers(self) -> None:
         status, payload = handle_reset(self.store, session="missing")
         self.assertEqual(status, 404)

@@ -52,6 +52,8 @@ azure-receiver/
   local.settings.json.example          本地开发配置示例（复制为 local.settings.json）
   .github/workflows/ci.yml              push / PR 时运行测试
   scripts/publish.sh                    发布到 Flex/经典计划（ARM token + /api/publish）
+  web/                                  静态仪表盘（Azure Static Web Apps，免费层）
+  .github/workflows/swa.yml             仪表盘部署工作流
   USAGE.md                              使用说明（部署 / 中继 / 发送 / 查询 / 排错）
   nettool_ingest/
     protocol.py                        NTK1 批次解析（二进制 / JSON）
@@ -264,6 +266,25 @@ func azure functionapp publish <APP>
 ### `DELETE /api/stats`
 
 `?session=<名>` 删除单个会话；`?all=1` 删除全部。
+
+## 图形界面（可选）
+
+`web/` 是纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：会话列表、完整详情、
+丢包/延迟/抖动、速率走势、重置/删除、下载 JSON。函数密钥只保存在浏览器本地。
+
+```bash
+# 一次性创建并配置部署令牌
+az staticwebapp create -n <SWA_NAME> -g <RG> -l westeurope --sku Free
+gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN --repo <owner>/<repo> \
+  < <(az staticwebapp secrets list -n <SWA_NAME> -g <RG> --query properties.apiKey -o tsv)
+
+# 允许仪表盘跨域调用函数应用
+SWA_HOST=$(az staticwebapp show -n <SWA_NAME> -g <RG> --query defaultHostname -o tsv)
+az functionapp cors add -g <RG> -n <APP> --allowed-origins "https://$SWA_HOST"
+```
+
+推送到 `main` 后 `.github/workflows/swa.yml` 会把 `web/` 部署上去。详细步骤见
+[USAGE.md](USAGE.md) 第 10 节。
 
 ## 统计口径
 

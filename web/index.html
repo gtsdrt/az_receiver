@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetTool 云端汇总</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Cpath d='M6 22l6-12 4 8 3-5 7 9' stroke='%234da3ff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#101a2e"/><path d="M6 22l6-12 4 8 3-5 7 9" stroke="#4da3ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <h1>NetTool 云端汇总</h1>
+        <p>Azure Function 接收端 · 测试数据仪表盘</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="status" class="pill" data-state="idle" role="status" aria-live="polite">未连接</span>
+      <button id="btn-connect-toggle" class="btn ghost" type="button">连接设置</button>
+    </div>
+  </header>
+
+  <section id="connect-panel" class="panel connect" hidden>
+    <div class="panel-head">
+      <h2>连接设置</h2>
+      <p>填写函数应用地址与函数密钥；密钥只保存在本机浏览器，不会写进页面或仓库。</p>
+    </div>
+    <div class="connect-grid">
+      <label class="field">
+        <span>函数应用地址</span>
+        <input id="input-endpoint" type="url" inputmode="url" spellcheck="false"
+               placeholder="https://xxxx.westeurope-01.azurewebsites.net">
+      </label>
+      <label class="field">
+        <span>函数密钥</span>
+        <input id="input-key" type="password" spellcheck="false" autocomplete="off"
+               placeholder="Function key（functionKeys.default）">
+      </label>
+      <label class="check">
+        <input id="input-remember" type="checkbox" checked>
+        <span>在本机记住密钥（localStorage）</span>
+      </label>
+      <div class="connect-actions">
+        <button id="btn-connect" class="btn primary" type="button">保存并连接</button>
+        <button id="btn-disconnect" class="btn ghost" type="button">清除</button>
+      </div>
+    </div>
+    <p class="hint">
+      地址只填应用根地址即可（例如 <code>https://app-xxx.westeurope-01.azurewebsites.net</code>），
+      页面会自动调用 <code>/api/*</code>。取密钥：
+      <code>az functionapp keys list -g &lt;RG&gt; -n &lt;APP&gt; --query functionKeys.default -o tsv</code>
+    </p>
+  </section>
+
+  <div id="error" class="banner" hidden role="alert"></div>
+
+  <main class="layout">
+    <section class="panel kpis" aria-label="总览">
+      <div class="kpi"><span class="kpi-label">会话</span><strong id="kpi-sessions">–</strong></div>
+      <div class="kpi"><span class="kpi-label">总包数</span><strong id="kpi-packets">–</strong></div>
+      <div class="kpi"><span class="kpi-label">总字节</span><strong id="kpi-bytes">–</strong></div>
+      <div class="kpi"><span class="kpi-label">加权丢包</span><strong id="kpi-loss">–</strong></div>
+      <div class="kpi"><span class="kpi-label">最近更新</span><strong id="kpi-updated">–</strong></div>
+    </section>
+
+    <section class="panel list" aria-label="会话列表">
+      <div class="panel-head row">
+        <div>
+          <h2>会话</h2>
+          <p id="list-sub">尚未连接</p>
+        </div>
+        <div class="toolbar">
+          <label class="select">
+            <span class="sr-only">自动刷新</span>
+            <select id="select-interval">
+              <option value="0">不自动刷新</option>
+              <option value="2000">每 2 秒</option>
+              <option value="5000" selected>每 5 秒</option>
+              <option value="10000">每 10 秒</option>
+            </select>
+          </label>
+          <button id="btn-refresh" class="btn" type="button">刷新</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>会话</th><th>协议</th><th class="num">包数</th><th class="num">字节</th>
+              <th class="num">包/秒</th><th class="num">丢包</th><th class="num">最近活动</th>
+            </tr>
+          </thead>
+          <tbody id="session-body"></tbody>
+        </table>
+        <p id="empty" class="empty" hidden>还没有会话。先启动中继并让 NetTool 发一些数据。</p>
+      </div>
+    </section>
+
+    <section class="panel detail" aria-label="会话详情">
+      <div class="panel-head row">
+        <div>
+          <h2 id="detail-title">会话详情</h2>
+          <p id="detail-sub">从左侧选择一个会话</p>
+        </div>
+        <div class="toolbar" id="detail-actions" hidden>
+          <button id="btn-reset" class="btn" type="button">重置统计</button>
+          <button id="btn-delete" class="btn danger" type="button">删除会话</button>
+          <button id="btn-json" class="btn ghost" type="button">下载 JSON</button>
+        </div>
+      </div>
+
+      <div id="detail-body" hidden>
+        <div class="badges" id="detail-badges"></div>
+        <div class="chart">
+          <div class="chart-head"><span>速率（包/秒）</span><span class="chart-legend">最近 <span id="chart-points">0</span> 个采样</span></div>
+          <canvas id="spark" height="90" aria-label="速率走势"></canvas>
+        </div>
+        <div class="metrics" id="detail-metrics"></div>
+        <dl class="meta" id="detail-meta"></dl>
+      </div>
+      <p id="detail-empty" class="empty">暂无可展示的数据。</p>
+    </section>
+  </main>
+
+  <footer>
+    <span>数据来自函数应用内存，实例回收/重新部署后会清零。</span>
+    <span>中继：<code>relay/nettool_azure_relay.py</code></span>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

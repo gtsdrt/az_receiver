@@ -304,7 +304,7 @@ Flex 默认最多 100 实例且会缩到 0，相邻请求可能落到不同实�
 
 想进一步避免冷启动，可配置 1 个 **always-ready** 实例（会产生常驻费用）。
 注意：实测即使 always-ready，部分 Flex 应用仍可能出现每请求约 5 秒的首字节延迟
-（函数本身只执行几毫秒），这属于平台侧行为，见第 10 节。
+（函数本身只执行几毫秒），这属于平台侧行为，见第 11 节。
 
 ### 9.3 服务端资源上限
 
@@ -323,7 +323,50 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 
 ---
 
-## 10. 排错
+## 10. 图形界面（Static Web App，可选）
+
+仓库里的 `web/` 是一个纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：
+
+- 会话列表 + 详情：包数、字节、丢包、乱序、重复、延迟、抖动、速率走势；
+- 重置 / 删除会话、下载 JSON；
+- 函数密钥只保存在本机浏览器（localStorage 或 sessionStorage），不写进页面或仓库。
+
+### 10.1 一次性部署
+
+```bash
+az staticwebapp create -n <SWA_NAME> -g <RG> -l westeurope --sku Free
+
+SWA_HOST=$(az staticwebapp show -n <SWA_NAME> -g <RG>   --query defaultHostname -o tsv)
+TOKEN=$(az staticwebapp secrets list -n <SWA_NAME> -g <RG>   --query properties.apiKey -o tsv)
+gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN   --repo <owner>/<repo> < <(printf '%s' "$TOKEN")
+```
+
+之后把 `web/` 推到 `main` 就会触发 `.github/workflows/swa.yml` 部署。
+访问 `https://<SWA_HOST>`，填写**函数应用根地址**和**函数密钥**即可。
+
+### 10.2 允许跨域
+
+仪表盘是浏览器直接调用函数应用的 `/api/*`，需要在函数应用上允许 SWA 域名：
+
+```bash
+az functionapp cors add -g <RG> -n <APP>   --allowed-origins "https://<SWA_HOST>"
+```
+
+本地预览（可选）：
+
+```bash
+npx @azure/static-web-apps-cli start web --port 4280
+# 同时把 http://localhost:4280 加入上面的 CORS 白名单
+```
+
+### 10.3 说明
+
+- 仪表盘每 5 秒（可调）请求一次 `/api/stats?full=1`，一次拿回所有会话的完整统计；
+- 函数应用仍受「单实例 + 内存统计」限制：重新部署/实例回收后数据清零；
+- 若希望浏览器完全看不到函数密钥，可以再加一层 SWA 托管 API 做代理（当前实现是
+  浏览器直接调用，密钥只留在本机浏览器）。
+
+## 11. 排错
 
 | 现象 | 处理 |
 | --- | --- |
@@ -341,7 +384,7 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 
 ---
 
-## 11. 安全、成本与清理
+## 12. 安全、成本与清理
 
 - 密钥只放在环境变量 / GitHub Secrets；`local.settings.json` 已被 `.gitignore`。
 - 统计是内存数据，不落盘；不要在应用里放敏感测试数据。
