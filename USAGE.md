@@ -26,7 +26,7 @@ NetTool (macOS) --TCP 直连--> Container Apps :9000（接收端）
 ```bash
 az login
 cd azure-receiver
-LOCATION=westeurope bash scripts/deploy-containerapp.sh
+RG=azreceiver LOCATION=westeurope bash scripts/deploy-containerapp.sh
 ```
 
 脚本会创建 ACR、Container Apps 环境与应用（HTTP 入口 + 附加 TCP 9000），完成后打印：

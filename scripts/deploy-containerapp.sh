@@ -2,7 +2,7 @@
 # 把直连接收端部署到 Azure Container Apps（HTTP 入口 + 附加 TCP 端口）。
 #
 #   bash scripts/deploy-containerapp.sh
-#   RG=my-rg LOCATION=westeurope APP_NAME=nettool-receiver bash scripts/deploy-containerapp.sh
+#   RG=azreceiver LOCATION=westeurope APP_NAME=nettool-receiver bash scripts/deploy-containerapp.sh
 #
 # 前置：az login；az CLI 已安装 containerapp 扩展（脚本会自动装）。
 # 产出：
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RG="${RG:-nettool-rg}"
+RG="${RG:-azreceiver}"
 LOCATION="${LOCATION:-westeurope}"
 ENV_NAME="${ENV_NAME:-nettool-env}"
 APP_NAME="${APP_NAME:-nettool-receiver}"

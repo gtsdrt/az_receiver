@@ -27,7 +27,7 @@ NetTool(macOS) --TCP--> Container Apps :9000 ── 同源 Web（无需密钥）
 
 ```bash
 az login
-LOCATION=westeurope bash scripts/deploy-containerapp.sh
+RG=azreceiver LOCATION=westeurope bash scripts/deploy-containerapp.sh
 # 完成后：Web https://<FQDN>，NetTool 目标 <FQDN>:9000
 ```
 
