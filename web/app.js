@@ -14,6 +14,8 @@ const STORAGE = {
 
 const HISTORY_LIMIT = 90;
 
+const bi = (zh, en) => `${zh} / ${en}`;
+
 const state = {
   base: '',
   key: '',
@@ -56,11 +58,11 @@ const fmt = {
   ago(epochSeconds) {
     if (!epochSeconds) return '–';
     const diff = Math.max(0, Date.now() / 1000 - epochSeconds);
-    if (diff < 2) return '刚刚';
-    if (diff < 60) return `${Math.floor(diff)} 秒前`;
-    if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-    return `${Math.floor(diff / 86400)} 天前`;
+    if (diff < 2) return bi('刚刚', 'just now');
+    if (diff < 60) return bi(`${Math.floor(diff)} 秒前`, `${Math.floor(diff)} sec ago`);
+    if (diff < 3600) return bi(`${Math.floor(diff / 60)} 分钟前`, `${Math.floor(diff / 60)} min ago`);
+    if (diff < 86400) return bi(`${Math.floor(diff / 3600)} 小时前`, `${Math.floor(diff / 3600)} hr ago`);
+    return bi(`${Math.floor(diff / 86400)} 天前`, `${Math.floor(diff / 86400)} day${Math.floor(diff / 86400) === 1 ? '' : 's'} ago`);
   },
   clock(ts) {
     const d = new Date(ts);
@@ -161,7 +163,7 @@ function clearConnection() {
   renderSessions();
   renderDetail();
   renderKpis();
-  setStatus('idle', '未连接');
+  setStatus('idle', bi('未连接', 'Disconnected'));
   showError('');
   $('connect-panel').hidden = false;
 }
@@ -187,18 +189,37 @@ function showError(message) {
 
 function explainError(error) {
   if (error && error.status === 401) {
-    return '密钥无效（401）。请在「连接设置」中更新访问密钥，或改用直连模式。';
+    return bi(
+      '密钥无效（401）。请在「连接设置」中更新访问密钥，或改用直连模式。',
+      'Invalid key (401). Update the access key in Connection settings, or use direct mode.',
+    );
   }
   if (error && error.status === 404) {
-    return '地址或路由不对（404）。请填写接收端根地址，并确认已部署 /api/stats。';
+    return bi(
+      '地址或路由不对（404）。请填写接收端根地址，并确认已部署 /api/stats。',
+      'Wrong endpoint or route (404). Enter the receiver root URL and confirm /api/stats is deployed.',
+    );
   }
   if (error && error.name === 'TypeError') {
-    return '无法连接：可能是地址错误、网络不通，或接收端未允许当前站点跨域（CORS）。';
+    return bi(
+      '无法连接：可能是地址错误、网络不通，或接收端未允许当前站点跨域（CORS）。',
+      'Connection failed: check the endpoint, network access, and CORS settings on the receiver.',
+    );
   }
-  return error && error.message ? error.message : '请求失败';
+  return error && error.message ? `${bi('请求失败', 'Request failed')} · ${error.message}` : bi('请求失败', 'Request failed');
 }
 
 /* ---------- 数据刷新 ---------- */
+
+function sessionListSummary() {
+  if (!state.base) return bi('尚未连接', 'Not connected');
+  const count = state.sessions.length;
+  if (!count) return bi('暂无会话', 'No sessions');
+  const refresh = state.interval
+    ? bi(`每 ${state.interval / 1000} 秒刷新`, `refreshes every ${state.interval / 1000}s`)
+    : bi('手动刷新', 'manual refresh');
+  return `${count} 个会话 / ${count} ${count === 1 ? 'session' : 'sessions'} · ${refresh}`;
+}
 
 async function refresh({ silent = false } = {}) {
   if (!state.base || state.loading) return;
@@ -223,12 +244,10 @@ async function refresh({ silent = false } = {}) {
     renderKpis();
     renderSessions();
     renderDetail();
-    setStatus('ok', `已连接 · ${fmt.clock(state.lastUpdated)}`);
-    $('list-sub').textContent = state.sessions.length
-      ? `${state.sessions.length} 个会话 · ${state.interval ? `每 ${state.interval / 1000} 秒刷新` : '手动刷新'}`
-      : '暂无会话';
+    setStatus('ok', `${bi('已连接', 'Connected')} · ${fmt.clock(state.lastUpdated)}`);
+    $('list-sub').textContent = sessionListSummary();
   } catch (error) {
-    setStatus('error', '连接失败');
+    setStatus('error', bi('连接失败', 'Connection failed'));
     if (!silent) showError(explainError(error));
     if (error && (error.status === 401 || error.status === 404)) showError(explainError(error));
   } finally {
@@ -362,11 +381,15 @@ function renderDetail() {
   const actions = $('detail-actions');
 
   if (!detail) {
-    title.textContent = '会话详情';
-    sub.textContent = state.selected ? '加载中…' : '从左侧选择一个会话';
+    title.textContent = bi('会话详情', 'Session details');
+    sub.textContent = state.selected
+      ? bi('加载中…', 'Loading…')
+      : bi('从左侧选择一个会话', 'Select a session from the list');
     body.hidden = true;
     empty.hidden = false;
-    empty.textContent = state.selected ? '加载中…' : '暂无可展示的数据。';
+    empty.textContent = state.selected
+      ? bi('加载中…', 'Loading…')
+      : bi('暂无可展示的数据。', 'No data to display yet.');
     actions.hidden = true;
     $('detail-badges').replaceChildren();
     $('detail-metrics').replaceChildren();
@@ -379,51 +402,55 @@ function renderDetail() {
   empty.hidden = true;
   actions.hidden = false;
   title.textContent = detail.session;
-  sub.textContent = `${detail.batches || 0} 批 · 最近活动 ${fmt.ago(detail.last_seen)}`;
-  $('list-sub').textContent = state.interval
-    ? `${state.sessions.length} 个会话 · 每 ${state.interval / 1000} 秒刷新`
-    : `${state.sessions.length} 个会话 · 手动刷新`;
+  const batches = detail.batches || 0;
+  sub.textContent = bi(`${batches} 批`, `${batches} ${batches === 1 ? 'batch' : 'batches'}`)
+    + ` · ${bi('最近活动', 'last seen')} ${fmt.ago(detail.last_seen)}`;
+  $('list-sub').textContent = sessionListSummary();
 
   const badges = $('detail-badges');
   badges.replaceChildren();
-  addBadge(badges, detail.proto ? detail.proto.toUpperCase() : '未知协议');
-  addBadge(badges, detail.header ? '带测试头' : '无测试头');
-  addBadge(badges, detail.approx ? '近似统计' : '精确统计', detail.approx ? 'warn' : 'good');
-  if (detail.instance) addBadge(badges, `实例 ${detail.instance}`);
+  addBadge(badges, detail.proto ? detail.proto.toUpperCase() : bi('未知协议', 'Unknown protocol'));
+  addBadge(badges, detail.header ? bi('带测试头', 'Test header') : bi('无测试头', 'No test header'));
+  addBadge(
+    badges,
+    detail.approx ? bi('近似统计', 'Approximate') : bi('精确统计', 'Exact'),
+    detail.approx ? 'warn' : 'good',
+  );
+  if (detail.instance) addBadge(badges, `${bi('实例', 'Instance')} ${detail.instance}`);
 
   const metrics = $('detail-metrics');
   metrics.replaceChildren();
-  metric(metrics, '包数', fmt.int(detail.packets));
-  metric(metrics, '字节', fmt.bytes(detail.bytes));
-  metric(metrics, '去重序号', fmt.int(detail.unique));
-  metric(metrics, '重复', fmt.int(detail.duplicates));
-  metric(metrics, '乱序', fmt.int(detail.out_of_order));
-  metric(metrics, '丢包', fmt.int(detail.lost), `期望 ${fmt.int(detail.expected)}`);
-  metric(metrics, '丢包率', fmt.pct(detail.loss_rate));
-  metric(metrics, '包/秒', fmt.int(detail.pps));
-  metric(metrics, '带宽', fmt.mbps(detail.bytes_per_second));
+  metric(metrics, bi('包数', 'Packets'), fmt.int(detail.packets));
+  metric(metrics, bi('字节', 'Bytes'), fmt.bytes(detail.bytes));
+  metric(metrics, bi('去重序号', 'Unique seq'), fmt.int(detail.unique));
+  metric(metrics, bi('重复', 'Duplicates'), fmt.int(detail.duplicates));
+  metric(metrics, bi('乱序', 'Out of order'), fmt.int(detail.out_of_order));
+  metric(metrics, bi('丢包', 'Lost'), fmt.int(detail.lost), `${bi('期望', 'expected')} ${fmt.int(detail.expected)}`);
+  metric(metrics, bi('丢包率', 'Loss rate'), fmt.pct(detail.loss_rate));
+  metric(metrics, bi('包/秒', 'Packets/sec'), fmt.int(detail.pps));
+  metric(metrics, bi('带宽', 'Bandwidth'), fmt.mbps(detail.bytes_per_second));
   if (detail.latency_ms) {
-    metric(metrics, '延迟 min/avg/max',
+    metric(metrics, bi('延迟 min/avg/max', 'Latency min/avg/max'),
       `${fmt.ms(detail.latency_ms.min_ms)} / ${fmt.ms(detail.latency_ms.avg_ms)} / ${fmt.ms(detail.latency_ms.max_ms)}`);
-    metric(metrics, '抖动', fmt.ms(detail.jitter_ms));
+    metric(metrics, bi('抖动', 'Jitter'), fmt.ms(detail.jitter_ms));
   } else {
-    metric(metrics, '延迟', '–', '需带测试头且两端时钟同步');
-    metric(metrics, '抖动', '–');
+    metric(metrics, bi('延迟', 'Latency'), '–', bi('需带测试头且两端时钟同步', 'requires test header and clock sync'));
+    metric(metrics, bi('抖动', 'Jitter'), '–');
   }
-  metric(metrics, '平均包/秒', fmt.int(detail.avg_pps));
-  metric(metrics, '平均带宽', fmt.mbps(detail.avg_bytes_per_second));
-  metric(metrics, '批次', fmt.int(detail.batches));
+  metric(metrics, bi('平均包/秒', 'Avg packets/sec'), fmt.int(detail.avg_pps));
+  metric(metrics, bi('平均带宽', 'Avg bandwidth'), fmt.mbps(detail.avg_bytes_per_second));
+  metric(metrics, bi('批次', 'Batches'), fmt.int(detail.batches));
 
   const meta = $('detail-meta');
   meta.replaceChildren();
   const rows = [
-    ['序号范围', detail.seq_min === null || detail.seq_max === null
+    [bi('序号范围', 'Seq range'), detail.seq_min === null || detail.seq_max === null
       ? '–' : `${fmt.int(detail.seq_min)} – ${fmt.int(detail.seq_max)}`],
-    ['接收端口', (detail.ports && detail.ports.length) ? detail.ports.join(', ') : '–'],
-    ['最近批次号', detail.last_batch === null ? '–' : fmt.int(detail.last_batch)],
-    ['来源', (detail.peers && detail.peers.length) ? detail.peers.join('  ') : '–'],
-    ['创建时间', detail.created_at ? new Date(detail.created_at * 1000).toLocaleString('zh-CN') : '–'],
-    ['运行时长', detail.elapsed ? `${detail.elapsed.toFixed(1)} 秒` : '–'],
+    [bi('接收端口', 'Listening ports'), (detail.ports && detail.ports.length) ? detail.ports.join(', ') : '–'],
+    [bi('最近批次号', 'Last batch'), detail.last_batch === null ? '–' : fmt.int(detail.last_batch)],
+    [bi('来源', 'Peers'), (detail.peers && detail.peers.length) ? detail.peers.join('  ') : '–'],
+    [bi('创建时间', 'Created'), detail.created_at ? new Date(detail.created_at * 1000).toLocaleString('zh-CN') : '–'],
+    [bi('运行时长', 'Uptime'), detail.elapsed ? `${detail.elapsed.toFixed(1)} 秒 / ${detail.elapsed.toFixed(1)}s` : '–'],
   ];
   for (const [label, value] of rows) {
     const dt = document.createElement('dt');
@@ -434,7 +461,7 @@ function renderDetail() {
   }
 
   const points = state.history.get(detail.session) || [];
-  $('chart-points').textContent = String(points.length);
+  $('chart-legend').textContent = `最近 ${points.length} 个采样 / Last ${points.length} samples`;
   drawSpark(points);
 }
 
@@ -469,7 +496,7 @@ function drawSpark(points) {
   if (points.length < 2) {
     ctx.fillStyle = 'rgba(138, 162, 196, .55)';
     ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText('等待采样…', padding.left, padding.top + height / 2);
+    ctx.fillText(bi('等待采样…', 'Waiting…'), padding.left, padding.top + height / 2);
     return;
   }
 
@@ -513,7 +540,10 @@ function drawSpark(points) {
 
 async function resetSession() {
   if (!state.selected) return;
-  if (!window.confirm(`重置会话「${state.selected}」的统计？数据会归零，但会话保留。`)) return;
+  if (!window.confirm(bi(
+    `重置会话「${state.selected}」的统计？数据会归零，但会话保留。`,
+    `Reset stats for "${state.selected}"? Data will be cleared, but the session will remain.`,
+  ))) return;
   try {
     await api('/api/reset', { method: 'POST', params: { session: state.selected } });
     state.history.delete(state.selected);
@@ -525,7 +555,10 @@ async function resetSession() {
 
 async function deleteSession() {
   if (!state.selected) return;
-  if (!window.confirm(`删除会话「${state.selected}」？该会话的统计将无法恢复。`)) return;
+  if (!window.confirm(bi(
+    `删除会话「${state.selected}」？该会话的统计将无法恢复。`,
+    `Delete session "${state.selected}"? Its statistics cannot be recovered.`,
+  ))) return;
   try {
     await api('/api/stats', { method: 'DELETE', params: { session: state.selected } });
     state.history.delete(state.selected);
@@ -586,11 +619,14 @@ function connect() {
   const remember = $('input-remember').checked;
 
   if (!base) {
-    showError('接收端地址无效。请填形如 https://xxxx.azurecontainerapps.io 的地址。');
+    showError(bi(
+      '接收端地址无效。请填形如 https://xxxx.azurecontainerapps.io 的地址。',
+      'Invalid receiver endpoint. Enter a URL such as https://xxxx.azurecontainerapps.io.',
+    ));
     return;
   }
   if (!key && base !== window.location.origin) {
-    showError('请填写访问密钥，或改用直连模式。');
+    showError(bi('请填写访问密钥，或改用直连模式。', 'Enter an access key, or use direct mode.'));
     return;
   }
 
@@ -600,13 +636,13 @@ function connect() {
   state.selected = null;
   state.detail = null;
   state.history.clear();
-  setStatus('idle', '连接中…');
+  setStatus('idle', bi('连接中…', 'Connecting…'));
 
   // 先用匿名 /api/health 区分「地址/宿主问题」和「密钥问题」
   api('/api/health')
     .then(() => refresh())
     .catch((error) => {
-      setStatus('error', '连接失败');
+      setStatus('error', bi('连接失败', 'Connection failed'));
       showError(explainError(error));
     });
 }
@@ -664,11 +700,11 @@ async function init() {
     state.key = '';
     $('connect-panel').hidden = true;
     $('input-endpoint').value = state.base;
-    setStatus('idle', '连接中…');
+    setStatus('idle', bi('连接中…', 'Connecting…'));
     refresh();
   } else {
     $('connect-panel').hidden = false;
-    setStatus('idle', '未连接');
+    setStatus('idle', bi('未连接', 'Disconnected'));
   }
   restartTimer();
 }

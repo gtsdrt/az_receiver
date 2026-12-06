@@ -61,10 +61,17 @@ code {
 
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand svg { width: 40px; height: 40px; flex: none; }
-.brand h1 { font-size: 18px; letter-spacing: .2px; }
-.brand p { color: var(--muted); font-size: 12.5px; }
+.brand h1 {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+  font-size: 18px; letter-spacing: .2px;
+}
+.brand h1 .en { color: var(--muted); font-size: .8em; font-weight: 500; }
+.brand h1 .en::before { content: "/"; margin-right: .45em; color: var(--faint); }
+.brand p { display: flex; flex-wrap: wrap; gap: 2px 7px; color: var(--muted); font-size: 12.5px; }
+.brand p .en { color: var(--faint); }
+.brand p .en::before { content: "/"; margin-right: .45em; }
 
-.topbar-right { display: flex; align-items: center; gap: 10px; }
+.topbar-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 
 .pill {
   display: inline-flex; align-items: center; gap: 7px;
@@ -91,8 +98,17 @@ code {
 
 .panel-head { padding: 16px 18px 12px; }
 .panel-head.row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.panel-head h2 { font-size: 15px; }
+.panel-head h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; font-size: 15px; }
+.panel-head h2 .en { color: var(--muted); font-size: .84em; font-weight: 500; }
+.panel-head h2 .en::before { content: "/"; margin-right: .45em; color: var(--faint); }
 .panel-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.bilingual-block { display: flex; flex-direction: column; gap: 2px; }
+.bilingual-block .en { color: var(--faint); }
+
+/* Bilingual labels keep Chinese and English visible together. */
+.bi-label { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.bi-label .en { color: var(--faint); font-size: .88em; font-weight: 400; }
+.bi-label .en::before { content: "/"; margin-right: .38em; color: var(--faint); opacity: .7; }
 
 /* ---------- connect ---------- */
 .connect { margin: 18px 26px 0; }
@@ -180,6 +196,7 @@ input:focus, select:focus {
 }
 .kpi { background: var(--panel); padding: 14px 18px; min-width: 0; }
 .kpi-label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.kpi-label.bi-label { display: flex; }
 .kpi strong { font-size: 21px; font-weight: 600; letter-spacing: .2px; font-family: var(--mono); }
 
 .list { min-width: 0; }
@@ -196,8 +213,11 @@ th {
   text-align: left; color: var(--faint); font-weight: 500;
   font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em;
   padding: 8px 12px; border-bottom: 1px solid var(--line);
-  white-space: nowrap;
+  white-space: nowrap; vertical-align: bottom;
 }
+.th-bi { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.25; }
+th.num .th-bi { align-items: flex-end; }
+.th-bi .en { color: #526b8d; font-size: 10px; letter-spacing: .04em; }
 td { padding: 11px 12px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 tbody tr { cursor: pointer; transition: background .12s; }
 tbody tr:hover { background: rgba(77, 163, 255, .05); }
@@ -221,6 +241,7 @@ td.loss-bad { color: var(--danger); }
 .chart { padding: 6px 18px 2px; }
 .chart-head {
   display: flex; justify-content: space-between; align-items: baseline;
+  flex-wrap: wrap; gap: 4px 12px;
   color: var(--muted); font-size: 12px; margin-bottom: 4px;
 }
 .chart-legend { color: var(--faint); }
@@ -255,8 +276,11 @@ footer {
 }
 
 @media (max-width: 760px) {
-  .topbar { padding: 14px 16px; }
+  .topbar { flex-wrap: wrap; padding: 14px 16px; }
+  .topbar-right { width: 100%; flex-direction: column; align-items: stretch; }
+  .topbar-right .pill, .topbar-right .btn { width: 100%; justify-content: center; }
   .brand p { display: none; }
+  .brand h1 { font-size: 16px; }
   .connect { margin: 14px 16px 0; }
   .connect-grid { grid-template-columns: 1fr; padding-bottom: 10px; }
   .connect-actions { justify-content: stretch; }
@@ -264,6 +288,7 @@ footer {
   .layout { padding: 14px 16px 22px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metrics { grid-template-columns: 1fr 1fr; }
+  .panel-head.row { flex-wrap: wrap; }
   footer { padding: 0 16px 22px; }
   .banner { margin: 12px 16px 0; }
 }
