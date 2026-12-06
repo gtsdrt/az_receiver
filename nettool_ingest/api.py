@@ -1,7 +1,7 @@
 """与框架无关的 HTTP 处理层。
 
-``function_app.py`` 只负责把 ``func.HttpRequest`` 拆成这里的参数，并把返回值
-包成 HTTP 响应。这样核心逻辑可以在没有 azure-functions 的环境里单测。
+``server/main.py`` 只负责把 HTTP 请求拆成这里的参数，并把返回值写成 HTTP 响应。
+这样核心逻辑可以脱离 Web 框架单独测试。
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@ NetTool 的每条测试记录可以带 20 字节测试头（大端）：
 ``declared`` 逐条切分；UDP 数据报本身即一条记录，TCP 则依赖 ``declared``
 切出记录边界（与 NetTool 接收端一致）。
 
-本模块不依赖 azure-functions，方便单元测试。
+本模块只依赖标准库，方便在服务端/测试中复用。
 """
 
 from __future__ import annotations

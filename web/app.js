@@ -1,8 +1,8 @@
 'use strict';
 
 /* NetTool 云端汇总 · 纯前端仪表盘
- * 直接调用 Azure Function App 的 /api/health、/api/stats、/api/reset。
- * 函数密钥只保存在浏览器本地存储，不会出现在页面源码或仓库里。
+ * 直接调用接收端的 /api/health、/api/stats、/api/reset。
+ * 访问密钥（如有）只保存在浏览器本地存储，不会出现在页面源码或仓库里。
  */
 
 const STORAGE = {
@@ -187,13 +187,13 @@ function showError(message) {
 
 function explainError(error) {
   if (error && error.status === 401) {
-    return '密钥无效或已轮换（401）。请在「连接设置」中更新函数密钥。';
+    return '密钥无效（401）。请在「连接设置」中更新访问密钥，或改用直连模式。';
   }
   if (error && error.status === 404) {
-    return '地址或路由不对（404）。请填写函数应用根地址，并确认已部署 /api/stats。';
+    return '地址或路由不对（404）。请填写接收端根地址，并确认已部署 /api/stats。';
   }
   if (error && error.name === 'TypeError') {
-    return '无法连接：可能是地址错误、网络不通，或函数应用未允许当前站点跨域（CORS）。';
+    return '无法连接：可能是地址错误、网络不通，或接收端未允许当前站点跨域（CORS）。';
   }
   return error && error.message ? error.message : '请求失败';
 }
@@ -586,11 +586,11 @@ function connect() {
   const remember = $('input-remember').checked;
 
   if (!base) {
-    showError('函数应用地址无效。请填形如 https://xxxx.westeurope-01.azurewebsites.net 的地址。');
+    showError('接收端地址无效。请填形如 https://xxxx.azurecontainerapps.io 的地址。');
     return;
   }
   if (!key && base !== window.location.origin) {
-    showError('请填写函数密钥。');
+    showError('请填写访问密钥，或改用直连模式。');
     return;
   }
 

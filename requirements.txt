@@ -1,7 +1,0 @@
-# Azure Functions Python 库（v2 编程模型：function_app.py + 装饰器）
-# 库版本与「Functions 运行时 4.x」无关；按 Python 版本自动选择：
-#   Python 3.8–3.12 → azure-functions 1.x
-#   Python 3.13+    → azure-functions 2.x（2.x 要求 Python >= 3.13）
-# 目标函数应用当前运行时为 Python 3.14，因此部署时会安装 2.x。
-azure-functions>=2.0,<3.0; python_version >= "3.13"
-azure-functions>=1.19,<2.0; python_version < "3.13"

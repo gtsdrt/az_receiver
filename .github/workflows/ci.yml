@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 env:
-  # 与目标函数应用运行时保持一致（Flex Consumption，Python 3.14）
-  PYTHON_VERSION: "3.14"
+  # 与 Dockerfile 基础镜像保持一致
+  PYTHON_VERSION: "3.12"
 
 jobs:
   test:
@@ -27,11 +27,8 @@ jobs:
           import re
           import sys
 
-          paths = list(pathlib.Path("scripts").glob("*.sh")) + [pathlib.Path("deploy.sh")]
           bad = []
-          for path in paths:
-              if not path.exists():
-                  continue
+          for path in pathlib.Path("scripts").glob("*.sh"):
               for lineno, line in enumerate(path.read_text().splitlines(), 1):
                   if re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]", line):
                       bad.append(f"{path}:{lineno}: {line.strip()}")
@@ -41,18 +38,15 @@ jobs:
               sys.exit(1)
           print("shell scripts look fine")
           PY
-          for f in scripts/*.sh deploy.sh; do bash -n "$f"; done
+          for f in scripts/*.sh; do bash -n "$f"; done
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Verify entry imports with the real azure-functions library
-        run: python -c "import function_app; print('function_app imported OK')"
-
       - name: Run tests
         run: python -m unittest discover -s tests -t . -v
+
+      - name: Build container image
+        run: docker build -t nettool-receiver:ci .
