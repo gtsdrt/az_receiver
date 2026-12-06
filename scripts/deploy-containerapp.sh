@@ -79,7 +79,7 @@ if [ "$ENABLE_NAT" = "1" ]; then
     --resource-group "$RG" --nat-gateway "nettool-nat" -o none
 fi
 
-echo "==> Container Apps 环境 $ENV_NAME（VNet 注入）"
+echo "==> Container Apps 环境 ${ENV_NAME}（VNet 注入）"
 if az containerapp env show --name "$ENV_NAME" --resource-group "$RG" -o none >/dev/null 2>&1; then
   EXISTING_SUBNET="$(az containerapp env show --name "$ENV_NAME" --resource-group "$RG" \
     --query 'properties.vnetConfiguration.infrastructureSubnetId' -o tsv 2>/dev/null || true)"

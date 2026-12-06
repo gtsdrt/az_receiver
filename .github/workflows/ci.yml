@@ -20,6 +20,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check shell scripts
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          paths = list(pathlib.Path("scripts").glob("*.sh")) + [pathlib.Path("deploy.sh")]
+          bad = []
+          for path in paths:
+              if not path.exists():
+                  continue
+              for lineno, line in enumerate(path.read_text().splitlines(), 1):
+                  if re.search(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]", line):
+                      bad.append(f"{path}:{lineno}: {line.strip()}")
+          if bad:
+              print("变量后紧跟非 ASCII 字符，bash 3.2 会把它们并进变量名：")
+              print("\n".join(bad))
+              sys.exit(1)
+          print("shell scripts look fine")
+          PY
+          for f in scripts/*.sh deploy.sh; do bash -n "$f"; done
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
