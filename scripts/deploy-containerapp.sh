@@ -26,7 +26,7 @@ az account show -o none >/dev/null 2>&1 || { echo "请先 az login" >&2; exit 1;
 echo "==> 安装/更新 containerapp 扩展"
 az extension add --name containerapp --upgrade --yes >/dev/null
 
-echo "==> 资源组 $RG（$LOCATION）"
+echo "==> 资源组 ${RG}（${LOCATION}）"
 az group create --name "$RG" --location "$LOCATION" -o none
 
 echo "==> Azure Container Registry $ACR_NAME"
@@ -77,7 +77,7 @@ echo "==> 创建/更新 Container App $APP_NAME"
 if az containerapp show --name "$APP_NAME" --resource-group "$RG" -o none >/dev/null 2>&1; then
   az containerapp update --name "$APP_NAME" --resource-group "$RG" --yaml "$TMP_YAML" -o none
 else
-  az containerapp create --resource-group "$RG" --yaml "$TMP_YAML" -o none
+  az containerapp create --name "$APP_NAME" --resource-group "$RG" --yaml "$TMP_YAML" -o none
 fi
 
 FQDN="$(az containerapp show --name "$APP_NAME" --resource-group "$RG" \

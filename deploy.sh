@@ -28,7 +28,7 @@ command -v az >/dev/null 2>&1 || { echo "需要 Azure CLI（az）" >&2; exit 1; 
 command -v zip >/dev/null 2>&1 || { echo "需要 zip 命令" >&2; exit 1; }
 az account show -o none >/dev/null 2>&1 || { echo "请先执行 az login" >&2; exit 1; }
 
-echo "==> 资源组 $RG（$LOCATION）"
+echo "==> 资源组 ${RG}（${LOCATION}）"
 az group create --name "$RG" --location "$LOCATION" -o none
 
 echo "==> 存储账户 $STORAGE"
