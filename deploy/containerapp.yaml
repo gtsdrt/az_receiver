@@ -1,0 +1,45 @@
+location: __LOCATION__
+name: __APP_NAME__
+type: Microsoft.App/containerApps
+properties:
+  managedEnvironmentId: __ENV_ID__
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      targetPort: 8000
+      transport: http
+      allowInsecure: false
+      traffic:
+        - latestRevision: true
+          weight: 100
+      additionalPortMappings:
+        - external: true
+          targetPort: 9000
+          exposedPort: 9000
+    secrets:
+      - name: acr-password
+        value: __ACR_PASSWORD__
+    registries:
+      - server: __ACR_SERVER__
+        username: __ACR_USERNAME__
+        passwordSecretRef: acr-password
+  template:
+    containers:
+      - name: receiver
+        image: __IMAGE__
+        resources:
+          cpu: 1.0
+          memory: 2Gi
+        env:
+          - name: HTTP_PORT
+            value: "8000"
+          - name: TCP_PORT
+            value: "9000"
+          - name: UDP_PORT
+            value: "0"
+          - name: NETTOOL_SESSION_PREFIX
+            value: direct
+    scale:
+      minReplicas: 1
+      maxReplicas: 1

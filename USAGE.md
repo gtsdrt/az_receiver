@@ -11,6 +11,68 @@ NetTool（GUI/CLI） --UDP/TCP--> nettool_azure_relay.py --HTTPS--> Azure Functi
 
 ---
 
+## 0. 直连模式（Container Apps，推荐）
+
+不经过中继、也不经过 Function App：NetTool 直接连 Container Apps 暴露的 TCP 端口，
+同一个容器同时提供 Web 仪表盘。
+
+```text
+NetTool (macOS) --TCP 直连--> Container Apps :9000（接收端）
+                                    └── 同源 Web /api/stats（仪表盘，无需密钥）
+```
+
+### 0.1 部署（一次性）
+
+```bash
+az login
+cd azure-receiver
+LOCATION=westeurope bash scripts/deploy-containerapp.sh
+```
+
+脚本会创建 ACR、Container Apps 环境与应用（HTTP 入口 + 附加 TCP 9000），完成后打印：
+
+```text
+Web 仪表盘   https://<FQDN>
+NetTool TCP  <FQDN>:9000
+```
+
+### 0.2 用 NetTool 直连（现有功能不变）
+
+```bash
+# NetTool 仍支持任意地址/端口、UDP/TCP、限速、分段、负载类型
+build/nettool --send --host <FQDN> --port 9000 \
+  --proto tcp --size 1400 --count 1000
+
+# 接收端不要求测试头以外的任何东西；默认带测试头即可
+```
+
+发送后打开 `https://<FQDN>`，页面会自动同源连接，无需填写地址/密钥；
+会话名为 `direct-tcp-<来源IP>-<来源端口>`，端口列显示 9000。
+
+### 0.3 限制
+
+- **Container Apps 入口只支持 TCP，不支持 UDP**；UDP 请用 Azure VM。
+- 接收端固定 1 副本（`minReplicas=maxReplicas=1`），统计在内存中，重启/重新部署会清零。
+- 附加 TCP 端口是公网可访问的；测试完删除应用，或按需改成随机端口/加 IP 限制。
+- 带宽/时延受 Container Apps 入口代理与容器规格影响；要压满链路请用 VM。
+
+### 0.4 删除（含旧 Function App）
+
+```bash
+# 旧 Function App（如果还留着）
+az functionapp delete -g ai-api -n azreceiver --yes
+
+# 旧的 Static Web App（可选；容器自带 Web 后不再需要）
+az staticwebapp delete -n nettool-dash -g ai-api --yes
+
+# 本次 Container Apps 资源
+az containerapp delete -n nettool-receiver -g <RG> --yes
+az containerapp env delete -n nettool-env -g <RG> --yes
+az acr delete -n <ACR_NAME> -g <RG> --yes
+```
+
+---
+
 ## 1. 能做什么、不能做什么
 
 **能**：把 NetTool 发出的测试数据（UDP/TCP、带或不带 20 字节测试头）批量上传到 Azure，
@@ -350,9 +412,11 @@ az functionapp config appsettings set -g <RG> -n <APP> \
 
 ---
 
-## 10. 图形界面（Static Web App，可选）
+## 10. 图形界面（旧方案：Static Web App）
 
-仓库里的 `web/` 是一个纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：
+> 第 0 节的直连容器已自带同源仪表盘，**本节仅作旧 Function App 方案参考**，不再推荐。
+
+仓库里的 `web/` 也可以单独部署到 **Azure Static Web Apps（免费层）**：
 
 - 会话列表 + 详情：协议/端口、包数、字节、丢包、乱序、重复、延迟、抖动、速率走势；
 - 重置 / 删除会话、下载 JSON；
@@ -368,7 +432,7 @@ TOKEN=$(az staticwebapp secrets list -n <SWA_NAME> -g <RG>   --query properties.
 gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN   --repo <owner>/<repo> < <(printf '%s' "$TOKEN")
 ```
 
-之后把 `web/` 推到 `main` 就会触发 `.github/workflows/swa.yml` 部署。
+旧方案可通过 Static Web Apps 部署 `web/`（对应工作流已移除；如需请按上文自行恢复）。
 访问 `https://<SWA_HOST>`，填写**函数应用根地址**和**函数密钥**即可。
 
 ### 10.2 允许跨域

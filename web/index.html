@@ -36,7 +36,7 @@
       <label class="field">
         <span>函数密钥</span>
         <input id="input-key" type="password" spellcheck="false" autocomplete="off"
-               placeholder="Function key（functionKeys.default）">
+               placeholder="函数密钥；直连模式（同源）可留空">
       </label>
       <label class="check">
         <input id="input-remember" type="checkbox" checked>
@@ -49,7 +49,7 @@
     </div>
     <p class="hint">
       地址只填应用根地址即可（例如 <code>https://app-xxx.westeurope-01.azurewebsites.net</code>），
-      页面会自动调用 <code>/api/*</code>。取密钥：
+      页面会自动调用 <code>/api/*</code>。由接收端容器直接提供页面时无需地址和密钥。取密钥：
       <code>az functionapp keys list -g &lt;RG&gt; -n &lt;APP&gt; --query functionKeys.default -o tsv</code>
     </p>
   </section>

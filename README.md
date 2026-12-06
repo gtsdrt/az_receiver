@@ -17,7 +17,28 @@
                                                                      └──────────────────────┘
 ```
 
-## 为什么需要中继
+## 直连模式（Container Apps，推荐）
+
+不经过中继，NetTool 直接连一个 Container Apps 暴露的 TCP 端口；同一容器提供 Web 仪表盘：
+
+```text
+NetTool(macOS) --TCP--> Container Apps :9000 ── 同源 Web（无需密钥）
+```
+
+```bash
+az login
+LOCATION=westeurope bash scripts/deploy-containerapp.sh
+# 完成后：Web https://<FQDN>，NetTool 目标 <FQDN>:9000
+```
+
+- NetTool **无需改动**，继续支持任意地址/端口、UDP/TCP、限速、分段、负载类型；
+- Container Apps 入口**只支持 TCP，不支持 UDP**（UDP 用 VM）；
+- 固定 1 副本，统计在内存中；附加 TCP 端口公网可访问。
+
+逐步说明见 [USAGE.md](USAGE.md) 第 0 节。Function App + Static Web App 方案仍保留在
+本仓库（`function_app.py`），但不再推荐。
+
+## 为什么需要中继（Function App 模式）
 
 Azure Functions **只提供 HTTP 触发器**，不能监听任意 UDP/TCP 端口；而 NetTool 发送的是
 裸 TCP/UDP 报文，直接把测试流量打到函数应用的 443 端口会被 HTTP 栈拒绝（400 / 断连）。
@@ -53,8 +74,7 @@ azure-receiver/
   .github/workflows/ci.yml              push / PR 时运行测试
   scripts/publish.sh                    发布到 Flex/经典计划（ARM token + /api/publish）
   scripts/relay.sh                      任意端口/协议的测试入口（自动处理 sudo 提示）
-  web/                                  静态仪表盘（Azure Static Web Apps，免费层）
-  .github/workflows/swa.yml             仪表盘部署工作流
+  web/                                  仪表盘（由直连容器同源提供）
   USAGE.md                              使用说明（部署 / 中继 / 发送 / 查询 / 排错）
   nettool_ingest/
     protocol.py                        NTK1 批次解析（二进制 / JSON）
@@ -268,28 +288,17 @@ func azure functionapp publish <APP>
 
 `?session=<名>` 删除单个会话；`?all=1` 删除全部。
 
-## 图形界面（可选）
+## 图形界面
 
-`web/` 是纯前端仪表盘，可部署到 **Azure Static Web Apps（免费层）**：会话列表、协议/端口、
-完整详情、丢包/延迟/抖动、速率走势、重置/删除、下载 JSON。函数密钥只保存在浏览器本地。
+直连模式下，接收端容器在 HTTP 入口直接托管 `web/`，浏览器访问 `https://<FQDN>` 即可：
 
-```bash
-# 一次性创建并配置部署令牌
-az staticwebapp create -n <SWA_NAME> -g <RG> -l westeurope --sku Free
-gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN --repo <owner>/<repo> \
-  < <(az staticwebapp secrets list -n <SWA_NAME> -g <RG> --query properties.apiKey -o tsv)
+- 同一来源，**无需填写地址和函数密钥**；
+- 会话列表显示协议/端口、包数、字节、丢包率；
+- 详情含延迟 min/avg/max、抖动、速率走势，可重置/删除/下载 JSON；
+- 每 5 秒自动刷新（可调，默认值已修复）。
 
-# 允许仪表盘跨域调用函数应用
-SWA_HOST=$(az staticwebapp show -n <SWA_NAME> -g <RG> --query defaultHostname -o tsv)
-az functionapp cors add -g <RG> -n <APP> --allowed-origins "https://$SWA_HOST"
-```
-
-仪表盘会显示每个会话的**协议与接收端口**，适合“任意端口/协议”的测试。推送到
-`main` 后 `.github/workflows/swa.yml` 会把 `web/` 部署上去。详细步骤见
-[USAGE.md](USAGE.md) 第 10 节。
-
-> Flex 冷启动时首次连接可能 503/等待十几秒；建议函数应用保持 1 个实例 + 1 个
-> always-ready 实例，避免实例轮换导致仪表盘里的统计清零。
+旧的「Function App + Static Web App」方案仍保留代码（`function_app.py`），
+但已不在推荐路径；清理方式见 [USAGE.md](USAGE.md) 第 0.4 节。
 
 ## 统计口径
 

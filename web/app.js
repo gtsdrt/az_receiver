@@ -569,6 +569,17 @@ function restartTimer() {
 
 /* ---------- 事件绑定与初始化 ---------- */
 
+async function detectEmbedded() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (!response.ok) return false;
+    const data = await response.json();
+    return Boolean(data && data.ok && data.mode === 'direct');
+  } catch {
+    return false;
+  }
+}
+
 function connect() {
   const base = normalizeBase($('input-endpoint').value);
   const key = $('input-key').value.trim();
@@ -578,7 +589,7 @@ function connect() {
     showError('函数应用地址无效。请填形如 https://xxxx.westeurope-01.azurewebsites.net 的地址。');
     return;
   }
-  if (!key) {
+  if (!key && base !== window.location.origin) {
     showError('请填写函数密钥。');
     return;
   }
@@ -600,7 +611,7 @@ function connect() {
     });
 }
 
-function init() {
+async function init() {
   loadConnection();
 
   const savedInterval = localStorage.getItem(STORAGE.interval);
@@ -646,6 +657,14 @@ function init() {
   });
 
   if (state.base && state.key) {
+    refresh();
+  } else if (await detectEmbedded()) {
+    // 由接收端容器直接提供页面：同源、无需密钥
+    state.base = window.location.origin;
+    state.key = '';
+    $('connect-panel').hidden = true;
+    $('input-endpoint').value = state.base;
+    setStatus('idle', '连接中…');
     refresh();
   } else {
     $('connect-panel').hidden = false;
