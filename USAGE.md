@@ -29,7 +29,8 @@ cd azure-receiver
 RG=azreceiver LOCATION=westeurope bash scripts/deploy-containerapp.sh
 ```
 
-脚本会创建 ACR、Container Apps 环境与应用（HTTP 入口 + 附加 TCP 9000），完成后打印：
+脚本会创建 ACR、VNet/子网、**VNet 注入**的 Container Apps 环境（`nettool-env-vnet`）与应用
+（HTTP 入口 + 公网附加 TCP 9000），完成后打印：
 
 ```text
 Web 仪表盘   https://<FQDN>
@@ -53,6 +54,10 @@ build/nettool --send --host <FQDN> --port 9000 \
 
 - **Container Apps 入口只支持 TCP，不支持 UDP**；UDP 请用 Azure VM。
 - 接收端固定 1 副本（`minReplicas=maxReplicas=1`），统计在内存中，重启/重新部署会清零。
+- **外部附加 TCP 端口要求 VNet 注入环境**；脚本会自动创建 VNet/子网（委派
+  `Microsoft.App/environments`）。旧的普通环境 `nettool-env` 无法改造，需删除或忽略。
+- 环境首次创建通常 5–10 分钟；如果镜像拉取失败（出网受限），加 `ENABLE_NAT=1` 重跑，
+  脚本会创建 NAT 网关（约 $33/月）。
 - 附加 TCP 端口是公网可访问的；测试完删除应用，或按需改成随机端口/加 IP 限制。
 - 带宽/时延受 Container Apps 入口代理与容器规格影响；要压满链路请用 VM。
 
@@ -67,7 +72,7 @@ az staticwebapp delete -n nettool-dash -g ai-api --yes
 
 # 本次 Container Apps 资源
 az containerapp delete -n nettool-receiver -g <RG> --yes
-az containerapp env delete -n nettool-env -g <RG> --yes
+az containerapp env delete -n nettool-env-vnet -g <RG> --yes
 az acr delete -n <ACR_NAME> -g <RG> --yes
 ```
 

@@ -15,10 +15,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RG="${RG:-azreceiver}"
 LOCATION="${LOCATION:-westeurope}"
-ENV_NAME="${ENV_NAME:-nettool-env}"
+ENV_NAME="${ENV_NAME:-nettool-env-vnet}"
 APP_NAME="${APP_NAME:-nettool-receiver}"
-ACR_NAME="${ACR_NAME:-nettoolacr$(date +%m%d%H%M)}"
+if [ -z "${ACR_NAME:-}" ]; then
+  ACR_NAME="$(az acr list --resource-group "$RG" --query "[?starts_with(name,'nettoolacr')].name | [0]" -o tsv 2>/dev/null || true)"
+  [ -n "$ACR_NAME" ] || ACR_NAME="nettoolacr$(date +%m%d%H%M)"
+fi
 IMAGE_TAG="${IMAGE_TAG:-v1}"
+VNET_NAME="${VNET_NAME:-nettool-vnet}"
+SUBNET_NAME="${SUBNET_NAME:-aca-subnet}"
+VNET_PREFIX="${VNET_PREFIX:-10.20.0.0/16}"
+SUBNET_PREFIX="${SUBNET_PREFIX:-10.20.0.0/24}"
+ENABLE_NAT="${ENABLE_NAT:-0}"
 
 command -v az >/dev/null 2>&1 || { echo "需要 Azure CLI" >&2; exit 1; }
 az account show -o none >/dev/null 2>&1 || { echo "请先 az login" >&2; exit 1; }
@@ -39,10 +47,53 @@ echo "==> 构建镜像（远程构建，无需本机 Docker）"
 az acr build --registry "$ACR_NAME" --image "nettool-receiver:${IMAGE_TAG}" \
   --file "$ROOT/Dockerfile" "$ROOT" -o none
 
-echo "==> Container Apps 环境 $ENV_NAME"
-if ! az containerapp env show --name "$ENV_NAME" --resource-group "$RG" -o none >/dev/null 2>&1; then
+echo "==> 虚拟网络 $VNET_NAME / 子网 $SUBNET_NAME"
+if ! az network vnet show --name "$VNET_NAME" --resource-group "$RG" -o none >/dev/null 2>&1; then
+  az network vnet create --name "$VNET_NAME" --resource-group "$RG" \
+    --location "$LOCATION" --address-prefixes "$VNET_PREFIX" -o none
+fi
+if ! az network vnet subnet show --name "$SUBNET_NAME" --vnet-name "$VNET_NAME" \
+    --resource-group "$RG" -o none >/dev/null 2>&1; then
+  az network vnet subnet create --name "$SUBNET_NAME" --vnet-name "$VNET_NAME" \
+    --resource-group "$RG" --address-prefixes "$SUBNET_PREFIX" \
+    --delegations Microsoft.App/environments -o none
+else
+  az network vnet subnet update --name "$SUBNET_NAME" --vnet-name "$VNET_NAME" \
+    --resource-group "$RG" --delegations Microsoft.App/environments -o none
+fi
+SUBNET_ID="$(az network vnet subnet show --name "$SUBNET_NAME" --vnet-name "$VNET_NAME" \
+  --resource-group "$RG" --query id -o tsv)"
+
+if [ "$ENABLE_NAT" = "1" ]; then
+  echo "==> NAT 网关（固定出网 IP）"
+  if ! az network public-ip show --name "nettool-nat-ip" --resource-group "$RG" -o none >/dev/null 2>&1; then
+    az network public-ip create --name "nettool-nat-ip" --resource-group "$RG" \
+      --location "$LOCATION" --sku Standard -o none
+  fi
+  if ! az network nat gateway show --name "nettool-nat" --resource-group "$RG" -o none >/dev/null 2>&1; then
+    NAT_IP_ID="$(az network public-ip show --name "nettool-nat-ip" --resource-group "$RG" --query id -o tsv)"
+    az network nat gateway create --name "nettool-nat" --resource-group "$RG" \
+      --location "$LOCATION" --public-ip-addresses "$NAT_IP_ID" -o none
+  fi
+  az network vnet subnet update --name "$SUBNET_NAME" --vnet-name "$VNET_NAME" \
+    --resource-group "$RG" --nat-gateway "nettool-nat" -o none
+fi
+
+echo "==> Container Apps 环境 $ENV_NAME（VNet 注入）"
+if az containerapp env show --name "$ENV_NAME" --resource-group "$RG" -o none >/dev/null 2>&1; then
+  EXISTING_SUBNET="$(az containerapp env show --name "$ENV_NAME" --resource-group "$RG" \
+    --query 'properties.vnetConfiguration.infrastructureSubnetId' -o tsv 2>/dev/null || true)"
+  if [ -z "$EXISTING_SUBNET" ]; then
+    echo "错误：环境 $ENV_NAME 已存在但不是 VNet 环境，且环境类型创建后不能修改。" >&2
+    echo "请先删除它（确认没有要保留的应用）：" >&2
+    echo "  az containerapp env delete --name $ENV_NAME --resource-group $RG --yes" >&2
+    echo "或换一个 ENV_NAME=... 重跑。" >&2
+    exit 1
+  fi
+else
   az containerapp env create --name "$ENV_NAME" --resource-group "$RG" \
-    --location "$LOCATION" --logs-destination none -o none
+    --location "$LOCATION" --infrastructure-subnet-resource-id "$SUBNET_ID" \
+    --logs-destination none -o none
 fi
 ENV_ID="$(az containerapp env show --name "$ENV_NAME" --resource-group "$RG" --query id -o tsv)"
 

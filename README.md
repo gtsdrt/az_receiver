@@ -33,6 +33,8 @@ RG=azreceiver LOCATION=westeurope bash scripts/deploy-containerapp.sh
 
 - NetTool **无需改动**，继续支持任意地址/端口、UDP/TCP、限速、分段、负载类型；
 - Container Apps 入口**只支持 TCP，不支持 UDP**（UDP 用 VM）；
+- 公网附加 TCP 端口要求 **VNet 注入环境**；脚本会自动建 VNet/子网并创建
+  `nettool-env-vnet`；出网受限时用 `ENABLE_NAT=1` 重跑；
 - 固定 1 副本，统计在内存中；附加 TCP 端口公网可访问。
 
 逐步说明见 [USAGE.md](USAGE.md) 第 0 节。Function App + Static Web App 方案仍保留在
