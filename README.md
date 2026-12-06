@@ -5,6 +5,8 @@ NetTool 的 20 字节 `NTK1` 测试头并聚合统计，同时通过 HTTPS 提�
 
 不需要中继、Function App、函数密钥或 CORS。
 
+> 接手/运维请先看 [HANDOFF.md](HANDOFF.md)（现状、资源清单、坑与后续计划）。
+
 ```
 NetTool (macOS) --TCP 直连--> Container Apps :9000（容器内解析 + 聚合）
                                     └── HTTPS  https://<FQDN>（同源 Web 仪表盘）

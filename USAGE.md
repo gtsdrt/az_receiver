@@ -1,7 +1,7 @@
 # NetTool 直连接收端 · 使用说明
 
 本文面向实际操作：部署到 Azure Container Apps → 用 macOS 上的 NetTool 直连 →
-在 Web 仪表盘看结果 → 分析带宽/延迟。设计与接口细节见 [README.md](README.md)。
+在 Web 仪表盘看结果 → 分析带宽/延迟。设计与接口细节见 [README.md](README.md)，接手/运维见 [HANDOFF.md](HANDOFF.md)。
 
 ```text
 NetTool (macOS) --TCP 直连--> Container Apps :9000（接收端）
