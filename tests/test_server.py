@@ -99,7 +99,8 @@ class DirectServerTests(unittest.TestCase):
 
         with urllib.request.urlopen(self.base + "/", timeout=5) as response:
             html = response.read().decode("utf-8")
-        self.assertIn("NetTool 云端汇总", html)
+        self.assertIn("NetTool Cloud Dashboard", html)
+        self.assertIn('lang="en"', html)
 
     def test_udp_direct_ingest(self) -> None:
         self._wait_health()

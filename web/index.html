@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetTool 云端汇总 / Cloud Dashboard</title>
+  <title>NetTool Cloud Dashboard</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Cpath d='M6 22l6-12 4 8 3-5 7 9' stroke='%234da3ff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
@@ -12,47 +12,43 @@
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#101a2e"/><path d="M6 22l6-12 4 8 3-5 7 9" stroke="#4da3ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div>
-        <h1><span>NetTool 云端汇总</span><span class="en" lang="en">Cloud Dashboard</span></h1>
-        <p><span>Container Apps 直连接收端 · 测试数据仪表盘</span><span class="en" lang="en">Direct receiver on Container Apps · Test data dashboard</span></p>
+        <h1>NetTool Cloud Dashboard</h1>
+        <p>Direct receiver on Container Apps · Test data dashboard</p>
       </div>
     </div>
     <div class="topbar-right">
-      <span id="status" class="pill" data-state="idle" role="status" aria-live="polite">未连接 / Disconnected</span>
-      <button id="btn-connect-toggle" class="btn ghost" type="button">连接设置 / Connection</button>
+      <span id="status" class="pill" data-state="idle" role="status" aria-live="polite">Disconnected</span>
+      <button id="btn-connect-toggle" class="btn ghost" type="button">Connection</button>
     </div>
   </header>
 
   <section id="connect-panel" class="panel connect" hidden>
     <div class="panel-head">
-      <h2><span>连接设置</span><span class="en" lang="en">Connection settings</span></h2>
-      <p class="bilingual-block">
-        <span>由接收端容器直接提供页面时无需任何配置；也可填写其他接收端地址（可选访问密钥）。</span>
-        <span class="en" lang="en">No configuration is needed when the receiver serves this page. You can also enter another receiver endpoint and an optional access key.</span>
-      </p>
+      <h2>Connection settings</h2>
+      <p>No configuration is needed when the receiver serves this page. You can also enter another receiver endpoint and an optional access key.</p>
     </div>
     <div class="connect-grid">
       <label class="field">
-        <span class="bi-label"><span>接收端地址</span><span class="en" lang="en">Receiver endpoint</span></span>
+        <span>Receiver endpoint</span>
         <input id="input-endpoint" type="url" inputmode="url" spellcheck="false"
-               placeholder="https://<FQDN>（直连留空 / leave blank for direct mode）">
+               placeholder="https://<FQDN> (leave blank for direct mode)">
       </label>
       <label class="field">
-        <span class="bi-label"><span>访问密钥（可选）</span><span class="en" lang="en">Access key (optional)</span></span>
+        <span>Access key (optional)</span>
         <input id="input-key" type="password" spellcheck="false" autocomplete="off"
-               placeholder="直连留空；远程才需要 / Remote mode only">
+               placeholder="Leave blank for direct mode; remote mode only">
       </label>
       <label class="check">
         <input id="input-remember" type="checkbox" checked>
-        <span class="bi-label"><span>在本机记住密钥</span><span class="en" lang="en">Remember key on this device</span></span>
+        <span>Remember key on this device</span>
       </label>
       <div class="connect-actions">
-        <button id="btn-connect" class="btn primary" type="button">保存并连接 / Save &amp; connect</button>
-        <button id="btn-disconnect" class="btn ghost" type="button">清除 / Clear</button>
+        <button id="btn-connect" class="btn primary" type="button">Save &amp; connect</button>
+        <button id="btn-disconnect" class="btn ghost" type="button">Clear</button>
       </div>
     </div>
-    <p class="hint bilingual-block">
-      <span>直连模式（页面由接收端容器提供）不需要填写。远程模式填写接收端根地址即可，页面会自动调用 <code>/api/*</code>。取 Container App 地址：</span>
-      <span class="en" lang="en">Direct mode needs no configuration. For remote mode, enter the receiver root URL; the page calls <code>/api/*</code> automatically. Get the Container App address:</span>
+    <p class="hint">
+      Direct mode (page served by the receiver container) needs no configuration. For remote mode, enter the receiver root URL; the page calls <code>/api/*</code> automatically. Get the Container App address:
       <code>az containerapp show -n &lt;APP&gt; -g &lt;RG&gt; --query properties.configuration.ingress.fqdn -o tsv</code>
     </p>
   </section>
@@ -60,63 +56,63 @@
   <div id="error" class="banner" hidden role="alert"></div>
 
   <main class="layout">
-    <section class="panel kpis" aria-label="总览 / Overview">
-      <div class="kpi"><span class="kpi-label bi-label"><span>会话</span><span class="en" lang="en">Sessions</span></span><strong id="kpi-sessions">–</strong></div>
-      <div class="kpi"><span class="kpi-label bi-label"><span>总包数</span><span class="en" lang="en">Total packets</span></span><strong id="kpi-packets">–</strong></div>
-      <div class="kpi"><span class="kpi-label bi-label"><span>总字节</span><span class="en" lang="en">Total bytes</span></span><strong id="kpi-bytes">–</strong></div>
-      <div class="kpi"><span class="kpi-label bi-label"><span>加权丢包</span><span class="en" lang="en">Weighted loss</span></span><strong id="kpi-loss">–</strong></div>
-      <div class="kpi"><span class="kpi-label bi-label"><span>最近更新</span><span class="en" lang="en">Last updated</span></span><strong id="kpi-updated">–</strong></div>
+    <section class="panel kpis" aria-label="Overview">
+      <div class="kpi"><span class="kpi-label">Sessions</span><strong id="kpi-sessions">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Total packets</span><strong id="kpi-packets">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Total bytes</span><strong id="kpi-bytes">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Weighted loss</span><strong id="kpi-loss">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Last updated</span><strong id="kpi-updated">–</strong></div>
     </section>
 
-    <section class="panel list" aria-label="会话列表 / Session list">
+    <section class="panel list" aria-label="Session list">
       <div class="panel-head row">
         <div>
-          <h2><span>会话</span><span class="en" lang="en">Sessions</span></h2>
-          <p id="list-sub">尚未连接 / Not connected</p>
+          <h2>Sessions</h2>
+          <p id="list-sub">Not connected</p>
         </div>
         <div class="toolbar">
           <label class="select">
-            <span class="sr-only">自动刷新 / Auto refresh</span>
+            <span class="sr-only">Auto refresh</span>
             <select id="select-interval">
-              <option value="0">不自动刷新 / Off</option>
-              <option value="2000">每 2 秒 / Every 2s</option>
-              <option value="5000" selected>每 5 秒 / Every 5s</option>
-              <option value="10000">每 10 秒 / Every 10s</option>
+              <option value="0">Off</option>
+              <option value="2000">Every 2s</option>
+              <option value="5000" selected>Every 5s</option>
+              <option value="10000">Every 10s</option>
             </select>
           </label>
-          <button id="btn-refresh" class="btn" type="button">刷新 / Refresh</button>
+          <button id="btn-refresh" class="btn" type="button">Refresh</button>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th><span class="th-bi"><span>会话</span><span class="en" lang="en">Session</span></span></th>
-              <th><span class="th-bi"><span>协议</span><span class="en" lang="en">Protocol</span></span></th>
-              <th class="num"><span class="th-bi"><span>端口</span><span class="en" lang="en">Port</span></span></th>
-              <th class="num"><span class="th-bi"><span>包数</span><span class="en" lang="en">Packets</span></span></th>
-              <th class="num"><span class="th-bi"><span>字节</span><span class="en" lang="en">Bytes</span></span></th>
-              <th class="num"><span class="th-bi"><span>包/秒</span><span class="en" lang="en">pps</span></span></th>
-              <th class="num"><span class="th-bi"><span>丢包</span><span class="en" lang="en">Loss</span></span></th>
-              <th class="num"><span class="th-bi"><span>最近活动</span><span class="en" lang="en">Last seen</span></span></th>
+              <th>Session</th>
+              <th>Protocol</th>
+              <th class="num">Port</th>
+              <th class="num">Packets</th>
+              <th class="num">Bytes</th>
+              <th class="num">pps</th>
+              <th class="num">Loss</th>
+              <th class="num">Last seen</th>
             </tr>
           </thead>
           <tbody id="session-body"></tbody>
         </table>
-        <p id="empty" class="empty" hidden>还没有会话。让 NetTool 发送数据后会显示在这里。<br><span class="en" lang="en">No sessions yet. Start a NetTool send to see sessions here.</span></p>
+        <p id="empty" class="empty" hidden>No sessions yet. Start a NetTool send to see sessions here.</p>
       </div>
     </section>
 
-    <section class="panel detail" aria-label="会话详情 / Session details">
+    <section class="panel detail" aria-label="Session details">
       <div class="panel-head row">
         <div>
-          <h2 id="detail-title">会话详情 / Session details</h2>
-          <p id="detail-sub">从左侧选择一个会话 / Select a session from the list</p>
+          <h2 id="detail-title">Session details</h2>
+          <p id="detail-sub">Select a session from the list</p>
         </div>
         <div class="toolbar" id="detail-actions" hidden>
-          <button id="btn-reset" class="btn" type="button">重置统计 / Reset stats</button>
-          <button id="btn-delete" class="btn danger" type="button">删除会话 / Delete</button>
-          <button id="btn-json" class="btn ghost" type="button">下载 JSON / Download JSON</button>
+          <button id="btn-reset" class="btn" type="button">Reset stats</button>
+          <button id="btn-delete" class="btn danger" type="button">Delete</button>
+          <button id="btn-json" class="btn ghost" type="button">Download JSON</button>
         </div>
       </div>
 
@@ -124,21 +120,21 @@
         <div class="badges" id="detail-badges"></div>
         <div class="chart">
           <div class="chart-head">
-            <span class="bi-label"><span>速率（包/秒）</span><span class="en" lang="en">Rate (pps)</span></span>
-            <span id="chart-legend" class="chart-legend">最近 0 个采样 / Last 0 samples</span>
+            <span>Rate (pps)</span>
+            <span id="chart-legend" class="chart-legend">Last 0 samples</span>
           </div>
-          <canvas id="spark" height="90" aria-label="速率走势 / Rate history"></canvas>
+          <canvas id="spark" height="90" aria-label="Rate history"></canvas>
         </div>
         <div class="metrics" id="detail-metrics"></div>
         <dl class="meta" id="detail-meta"></dl>
       </div>
-      <p id="detail-empty" class="empty">暂无可展示的数据。 / No data to display yet.</p>
+      <p id="detail-empty" class="empty">No data to display yet.</p>
     </section>
   </main>
 
   <footer>
-    <span>数据来自接收端内存，重启/重新部署后会清零。 / Data is held in receiver memory and clears on restart or redeploy.</span>
-    <span>模式 / Mode: <code>Container Apps</code> 直连 / direct</span>
+    <span>Data is held in receiver memory and clears on restart or redeploy.</span>
+    <span>Mode: <code>Container Apps</code> direct</span>
   </footer>
 
   <script src="app.js" defer></script>
